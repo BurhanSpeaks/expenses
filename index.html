@@ -34,7 +34,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .err{color:var(--out);font-weight:600;margin-top:12px}.note{color:var(--soft);font-size:15px;margin-top:10px}
 .go{width:100%;min-height:56px;border-radius:16px;background:var(--band);color:#fff;font-weight:700;font-size:17px;transition:background .25s}
 .go:disabled{background:var(--fill);color:var(--soft);cursor:default}
-.band{background:var(--band);color:#fff;position:relative;overflow:hidden;padding:calc(env(safe-area-inset-top) + 10px) 0 22px;transition:background .25s;border-radius:0 0 26px 26px}
+.band{background:var(--band);color:#fff;position:relative;overflow:hidden;overflow:clip;padding:calc(env(safe-area-inset-top) + 10px) 0 22px;transition:background .25s;border-radius:0 0 26px 26px}
 .band :focus-visible{outline-color:#fff}
 .band .wrap{position:relative}
 .ros{position:absolute;right:-110px;top:-60px;width:420px;height:420px;fill:none;stroke:#fff;stroke-width:.5;opacity:.3;transition:transform .5s}
@@ -46,7 +46,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <style>
-#lock{min-height:100vh;min-height:100dvh;background:#232936;color:#fff;position:relative;overflow:hidden;display:grid;place-items:center;padding:24px}
+#lock{min-height:100vh;min-height:100dvh;background:#232936;color:#fff;position:relative;overflow:hidden;overflow:clip;display:grid;place-items:center;padding:24px}
 #lock>div{width:min(100%,340px);position:relative}
 #lock h1{font-size:40px;font-weight:800;font-stretch:112%;line-height:1;margin-bottom:12px}
 #lock input{width:100%;font-size:30px;letter-spacing:.3em;text-align:center;padding:14px;margin:26px 0 12px;border:2px solid #ffffff59;border-radius:16px;background:#ffffff14;color:#fff;outline-color:#fff}
