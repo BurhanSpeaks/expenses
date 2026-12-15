@@ -116,7 +116,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <div class="two" id="watchnew"><input class="fld" id="wname" placeholder="Watch name" aria-label="Watch name"><input class="fld" id="wref" placeholder="Reference (optional)" aria-label="Reference"></div>
     <p class="note" id="watchnote"></p></div>
   <div id="usdbox" hidden><h2><label for="usd">US dollars sent to IBKR</label></h2>
-    <input class="fld" id="usd" inputmode="decimal" autocomplete="off" placeholder="Leave empty for other investments">
+    <input class="fld" id="usd" inputmode="decimal" autocomplete="off" placeholder="0.00">
     <p class="note" id="usdnote"></p></div>
   <h2 id="acch">Paid with</h2><div class="rail" id="accs"></div>
   <div id="tobox" hidden><h2>Card you paid off</h2><div class="rail" id="tos"></div></div>
@@ -193,11 +193,11 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 const OTHER=['Work expense (claimable)','Lent to friend','Watch purchase','Debt repayment'];
 const MONEYIN=['Salary','Allowance','Bonus','Other income','Watch sale','Work reimbursement','Friend repaid'];
-const typeOf=c=>MONEYIN.includes(c)?'Income':c==='Card payment'?'Transfer':'Expense';
+const typeOf=c=>MONEYIN.includes(c)?'Income':c==='Card payment'||c==='IBKR transfer'?'Transfer':'Expense';
 const DIR={Expense:'out',Income:'in',Transfer:'mv'},SIGN={Expense:'−',Income:'+',Transfer:'⇄'};
-const NOTES={'Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Card payment':'A transfer is not counted as spending, because the purchases already were.'};
+const NOTES={'Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','IBKR transfer':'Moves money to your IBKR account. It is not counted as spending.','Card payment':'A transfer is not counted as spending, because the purchases already were.'};
 const GIFT='M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9C8 9 7 4 9.500 4S12 7 12 9c0-2 0-5 2.500-5S16 9 12 9',PALS='M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 6M18 15c2 .8 3.500 2.500 3.500 5',WATCH='M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM9 7.500L10 3h4l1 4.500M9 16.500L10 21h4l1-4.500M12 10v2l1.500 1',CASE='M3 8h18v12H3zM9 8V5h6v3M3 13h18',CARD='M3 6h18v12H3zM3 10h18',BANK='M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18',CASH='M3 7h18v10H3zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 12h.01M18 12h.01';
-const ICON={'Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
+const ICON={'Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
 const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const icon=c=>ICON[c]?svg(ICON[c]):esc(c.slice(0,1));
 const SHORT={'Work expense (claimable)':'Work expense'};
@@ -207,7 +207,7 @@ for(const s of document.querySelectorAll('.ros')){let d='';for(let k=0;k<22;k++)
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);s.append(p)}
 
 let S=null,token=null,view='add',group='Everyday',month=iso(new Date()).slice(0,7),open=null,busy=false,warned='',only='All',dayOn=0,f={};
-const fresh=(type='Expense')=>({id:newId(),edit:false,type,category:type==='Transfer'?'Card payment':'',account:store.get('acc')||'',to:'',day:'0',watch:''});
+const fresh=(type='Expense')=>({id:newId(),edit:false,type,category:'',account:store.get('acc')||'',to:'',day:'0',watch:''});
 const keep=t=>store.set('tok',t||null);
 async function call(n,a={}){
   let r;const stop=new AbortController(),w=setTimeout(()=>stop.abort(),45000);
@@ -233,7 +233,7 @@ function drawAdd(){
   $('groups').innerHTML=['Everyday','Bills and trips','Claims and watches'].map(g=>`<button data-v="${g}" ${on(g,group)}>${g}</button>`).join('');
   const l=S.categories.filter(x=>typeOf(x)===t&&(t!=='Expense'||groupOf(x)===group));
   if(t==='Expense'&&group==='Everyday'){const o=S.living.map(x=>x[0]);l.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
-  $('cats').hidden=t==='Transfer';$('catnote').style.marginTop=t==='Transfer'?'24px':'';$('cats').style.marginTop=t==='Income'?'24px':'';
+  $('cats').style.marginTop=t==='Expense'?'':'24px';
   $('cats').innerHTML=l.map(x=>{const b=S.full&&t==='Expense'&&S.living.find(y=>y[0]===x),u=b&&b[1]?spent(x,m)/b[1]:0;
     const ring=b?`<svg class="r" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" stroke="var(--line)"/>${u?`<circle cx="30" cy="30" r="28" stroke="var(--${u>1?'out':'bar'})" pathLength="100" stroke-dasharray="${Math.min(100,u*100)} 100"/>`:''}</svg>`:'';
     return `<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(SHORT[x]||x)}</button>`}).join('');
@@ -244,7 +244,7 @@ function drawAdd(){
   const card=(a,s)=>{const i=a.search(/ (?!NBD)/),h=i<0?a:a.slice(0,i),r=i<0?'':a.slice(i+1);return `<button class="card" data-v="${esc(a)}" ${on(a,s)}><b>${esc(h)}${svg(/card/i.test(a)?CARD:/cash/i.test(a)?CASH:BANK)}</b><span>${esc(r?r[0].toUpperCase()+r.slice(1):'In hand')}</span></button>`};
   const L=$('accs').scrollLeft,T=$('tos').scrollLeft;
   $('accs').innerHTML=acc.map(a=>card(a,f.account)).join('');
-  $('tobox').hidden=t!=='Transfer';
+  $('tobox').hidden=c!=='Card payment';
   $('tos').innerHTML=acc.filter(a=>/card/i.test(a)).map(a=>card(a,f.to)).join('');
   $('accs').scrollLeft=L;$('tos').scrollLeft=T;
   const w=c==='Watch sale'||c==='Watch purchase';$('watchbox').hidden=!w;
@@ -253,7 +253,7 @@ function drawAdd(){
     const ws=S.watches.map(x=>x.name);if(f.watch&&sale&&!ws.includes(f.watch))ws.unshift(f.watch);
     $('watchsel').innerHTML='<option value="">Choose a watch</option>'+ws.map(n=>`<option${n===f.watch?' selected':''}>${esc(n)}</option>`).join('');
     $('watchnote').textContent=sale?'It will be marked Sold on your Watches tab, with this date and price.':'It will be added to your Watches tab as Own.'}
-  $('usdbox').hidden=c!=='Investment';
+  $('usdbox').hidden=c!=='IBKR transfer';
   $('desch').textContent=/friend/i.test(c)?'Friend’s name, and what for':'Note';
   for(const b of $('dates').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.d===f.day);
   if(f.day!=='x')$('date').value=ago(+f.day);
@@ -271,9 +271,9 @@ function drawSave(){
   else if(S.full&&l&&m){const old=f.edit&&f.was.category===c&&f.was.date.startsWith(m)?f.was.amount:0,left=l[1]-spent(c,m)+old-n;
     h=`${c}: ${money(Math.abs(left),0)} ${left>=0?'left':'over budget'} ${n?'after this':'this month'}`}
   $('hint').textContent=h;
-  const u=num('usd'),inv=c==='Investment';
+  const u=num('usd'),inv=c==='IBKR transfer';
   $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR for each dollar. That is ${money(Math.abs(n-u*3.75))} SAR ${n>=u*3.75?'more':'less'} than at the official 3.75 rate.`:'';
-  const miss=!n?'Enter an amount':!c?'Choose a category':inv&&$('usd').value&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
+  const miss=!n?'Enter an amount':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
   $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}, ${SHORT[c]||c}`);
   $('cancel').hidden=!f.edit;
@@ -339,7 +339,7 @@ async function run(n,a){try{S=await call(n,a);return true}catch(e){if(e.locked)l
 function show(){$('lock').hidden=$('load').hidden=true;$('app').hidden=false;draw()}
 
 const pick=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v,b)});
-pick('types',v=>{if(v===f.type)return;f.type=v;f.category=v==='Transfer'?'Card payment':'';f.to=f.watch='';draw()});
+pick('types',v=>{if(v===f.type)return;f.type=v;f.category='';f.to=f.watch='';draw()});
 pick('groups',v=>{group=v;drawAdd()});
 pick('cats',v=>{f.category=f.category===v?'':v;f.watch='';drawAdd()});
 pick('accs',v=>{f.account=v;drawAdd()});
@@ -358,7 +358,7 @@ $('save').addEventListener('click',async()=>{
   if(c==='Card payment')desc='To '+f.to+(desc?': '+desc:'');
   const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
   if(watch&&!desc)desc=watch;
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,watch,ref:$('wref').value.trim(),usd:c==='Investment'?num('usd'):0},edit=f.edit,s=SIGN[f.type];
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,watch,ref:$('wref').value.trim(),usd:c==='IBKR transfer'?num('usd'):0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   const ok=await run('save',x);busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
