@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; manifest-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b4f8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Expense log</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#eceff4);--soft:light-dark(#566074,#a3adbd);--line:light-dark(#d5dae3,#2d3542);--chip:light-dark(#f1f4f8,#1a202a);--blue:light-dark(#0b4f8a,#0d4272);--on:#fff;--act:light-dark(#0b4f8a,#7db9ee);--red:light-dark(#c1121f,#ff8087)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,.fig{font-family:Literata,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+.fig{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+[hidden]{display:none!important}
+main{max-width:640px;margin:0 auto;padding:0 16px 170px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.band{background:var(--blue);color:var(--on);padding-top:env(safe-area-inset-top)}
+.band>div{max-width:640px;margin:0 auto;padding:14px 16px 20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
+.top button{background:none;border:0;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.band :focus-visible{outline-color:#fff}
+.amt{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.amt input{flex:1;background:none;border:0;border-bottom:2px solid #ffffff8c;font:600 clamp(48px,15vw,68px)/1.1 Literata,Georgia,serif;padding:0 0 4px;outline:0;border-radius:0}
+.amt input:focus{border-color:#fff}.amt input::placeholder{color:#ffffff80}
+.amt span{font-size:20px}
+.hint{min-height:24px;margin:10px 0 0;font-size:15px}
+#lock{max-width:380px;margin:0 auto;padding:14vh 20px}
+#lock h1{font-size:36px;margin-bottom:8px}
+#lock input{width:100%;font-size:28px;letter-spacing:.3em;text-align:center;padding:12px;margin:20px 0 12px;border:2px solid var(--line);border-radius:10px;background:var(--chip)}
+.go{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:600;font-size:17px}
+.go:disabled{background:var(--chip);color:var(--soft);cursor:default}
+.err{color:var(--red);margin:10px 0 0}
+</style>
+<div id="lock" hidden>
+  <h1>Expense log</h1><p style="margin:0">Enter your PIN. It decides whose name goes on the entries.</p>
+  <form id="pinform"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN"><button class="go">Open</button><p class="err" id="pinerr" role="alert"></p></form>
+</div>
+<p id="load" style="text-align:center;padding:30vh 20px;margin:0;color:var(--soft)">Opening your log…</p>
+
+<div id="app" hidden>
+<header class="band"><div>
+  <div class="top"><span id="who"></span><button id="out">Lock</button></div>
+  <section id="h-add"><label for="amount" style="font-size:15px">Amount</label>
+    <div class="amt"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00"><span>SAR</span></div>
+    <p class="hint" id="hint" aria-live="polite"></p></section>
+  <section id="h-month" hidden></section>
+  <section id="h-list" hidden></section>
+</div></header>
+
+<main>
+<style>
+h2{font-size:19px;margin:24px 0 10px}
+.seg{display:flex;gap:20px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:10px;scrollbar-width:none}
+.seg button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:0;min-height:46px;color:var(--soft)}
+.seg [aria-pressed=true]{border-color:var(--act);color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}#cats{margin-top:14px}
+.chips button{min-height:46px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--chip);text-align:start}
+.chips [aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.fld{display:block;width:100%;min-height:50px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--chip);font-size:16px}
+.note{color:var(--soft);font-size:15px;margin:8px 0 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dock{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+.dock>div{max-width:640px;margin:0 auto;padding:10px 16px 0}
+nav{display:flex}nav button{flex:1;min-height:52px;background:none;border:0;color:var(--soft)}
+nav [aria-current=page]{color:var(--act);font-weight:600;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(92vw,460px);background:var(--ink);color:var(--bg);padding:6px 8px 6px 16px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:5;min-height:52px}
+#toast button{background:none;border:0;min-height:44px;padding:0 12px;font-weight:700;text-decoration:underline}
+</style>
+<section id="v-add">
+  <div id="again" hidden><h2>Log again</h2><div class="chips" id="againlist"></div></div>
+  <h2 id="cath">Category</h2>
+  <div class="seg" id="groups"></div>
+  <div class="chips" id="cats"></div>
+  <p class="note" id="catnote" hidden></p>
+  <div id="watchbox" hidden><h2 id="watchh"></h2>
+    <select class="fld" id="watchsel" aria-labelledby="watchh"></select>
+    <div class="two" id="watchnew"><input class="fld" id="wname" placeholder="Watch name" aria-label="Watch name"><input class="fld" id="wref" placeholder="Reference (optional)" aria-label="Reference"></div>
+    <p class="note" id="watchnote"></p></div>
+  <h2 id="acch">Paid with</h2><div class="chips" id="accs"></div>
+  <div id="tobox" hidden><h2>Card you paid off</h2><div class="chips" id="tos"></div></div>
+  <h2 id="desch"><label for="desc">Note</label></h2>
+  <input class="fld" id="desc" list="past" autocomplete="off" maxlength="200"><datalist id="past"></datalist>
+  <h2>Date</h2>
+  <div class="chips" id="dates"><button data-d="0">Today</button><button data-d="1">Yesterday</button><input class="fld" id="date" type="date" aria-label="Date" style="width:auto;flex:1;min-width:150px"></div>
+  <p class="err" id="saveerr" role="alert"></p>
+</section>
+
+<style>
+.mon{display:flex;align-items:center;justify-content:space-between}
+.mon button{background:#ffffff24;border:0;border-radius:10px;width:46px;height:46px;font-size:22px}
+.big{font-size:clamp(44px,13vw,62px);margin:10px 0 4px}
+.bar{height:12px;background:var(--line);border-radius:6px;position:relative;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--act)}
+.bar.over i{background:var(--red)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.band .bar{background:#ffffff40}.band .bar i{background:#fff}.band .bar b{background:#ffc9cd}
+.row{display:block;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;text-align:start}
+.row>span{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.row small{color:var(--soft);font-size:14px}.over-t{color:var(--red);font-weight:600}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 20px}
+.kp .fig{font-size:26px;display:block}
+</style>
+<section id="v-month" hidden><div id="bars"></div><div id="fixed"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
+
+<style>
+.day{display:flex;justify-content:space-between;font-weight:600;margin:24px 0 0;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.acts button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--chip);padding:0 16px}
+.acts .del{color:var(--red)}
+</style>
+<section id="v-list" hidden>
+  <input class="fld" id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search entries" style="margin-top:16px">
+  <div id="entries"></div>
+</section>
+</main>
+
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<div class="dock"><div>
+  <div id="savebar"><button class="go" id="save">Save</button><button id="cancel" hidden style="width:100%;min-height:44px;background:none;border:0;text-decoration:underline">Cancel edit</button></div>
+  <nav><button data-v="add">Add</button><button data-v="month">Month</button><button data-v="list">Entries</button></nav>
+</div></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id), live=true;
+const API='https://script.google.com/macros/s/AKfycbyYWSFA6IfSCamu4rrDMt-ShJ1nBhPWTb3PewZVfkeyhW-CJllHMg-ZCVBmYVAl5giP/exec';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=(n,d=2)=>Number(n).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+const say=(s,o)=>{const[y,m,d]=s.split('-');return new Date(y,m-1,d||1).toLocaleDateString('en-GB',o)};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+
+const INCOME=['Salary','Allowance','Bonus','Other income'];
+const OTHER=['Work expense (claimable)','Work reimbursement','Lent to friend','Friend repaid','Watch purchase','Watch sale','Card payment','Debt repayment'];
+const MONEYIN=[...INCOME,'Watch sale','Work reimbursement','Friend repaid'];
+const typeOf=c=>MONEYIN.includes(c)?'Income':c==='Card payment'?'Transfer':'Expense';
+const NOTES={'Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Card payment':'Saved as a transfer, so it is not counted as spending twice.'};
+
+let S=null,token=null,view='add',group='Everyday',month=iso(new Date()).slice(0,7),open=null,busy=false,warned='';
+let f={};
+const fresh=()=>({id:newId(),edit:false,category:'',account:store.get('acc')||'',to:'',day:'0',watch:''});
+const keep=t=>store.set('tok',t||null);
+async function call(n,a={}){
+  let r;const stop=new AbortController(),w=setTimeout(()=>stop.abort(),45000);
+  try{r=await(await fetch(API,{method:'POST',credentials:'omit',signal:stop.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name:n,token,args:a})})).json()}
+  catch(e){throw new Error('Could not reach the sheet. Check your connection and try again.')}
+  finally{clearTimeout(w)}
+  if(r.error)throw Object.assign(new Error(r.error),{locked:r.locked});
+  return r;
+}
+const chip=(v,on,label=v)=>`<button type="button" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+const groupOf=c=>S.living.some(l=>l[0]===c)?'Everyday':INCOME.includes(c)?'Income':OTHER.includes(c)?'Claims, loans, watches':'Bills and trips';
+const spent=(c,m)=>S.entries.reduce((t,e)=>t+(e.type==='Expense'&&e.category===c&&e.date.startsWith(m)?e.amount:0),0);
+const amount=()=>{const v=$('amount').value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
+const dateOf=()=>f.day==='x'?$('date').value:ago(+f.day);
+
+function drawAdd(){
+  const c=f.category,t=c?typeOf(c):'Expense';
+  const gs=['Everyday','Bills and trips','Income','Claims, loans, watches'];
+  $('groups').innerHTML=gs.map(g=>chip(g,g===group)).join('');
+  const inG=S.categories.filter(x=>groupOf(x)===group);
+  if(group==='Everyday'){const o=S.living.map(l=>l[0]);inG.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
+  $('cats').innerHTML=inG.map(x=>chip(x,x===c)).join('');
+  $('catnote').hidden=!NOTES[c];$('catnote').textContent=NOTES[c]||'';
+  $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'Paid from':'Paid with';
+  $('accs').innerHTML=S.accounts.map(a=>chip(a,a===f.account)).join('');
+  $('tobox').hidden=c!=='Card payment';
+  $('tos').innerHTML=S.accounts.filter(a=>/card/i.test(a)).map(a=>chip(a,a===f.to)).join('');
+  const w=c==='Watch sale'||c==='Watch purchase';$('watchbox').hidden=!w;
+  if(w){const sale=c==='Watch sale';$('watchh').textContent=sale?'Which watch did you sell?':'What did you buy?';
+    $('watchsel').hidden=!sale;$('watchnew').hidden=sale;
+    const ws=S.watches.map(x=>x.name);if(f.watch&&sale&&!ws.includes(f.watch))ws.unshift(f.watch);
+    $('watchsel').innerHTML='<option value="">Choose a watch</option>'+ws.map(n=>`<option${n===f.watch?' selected':''}>${esc(n)}</option>`).join('');
+    $('watchnote').textContent=sale?'It will be marked Sold on your Watches tab, with this date and price.':'It will be added to your Watches tab as Own.'}
+  const loan=c==='Lent to friend'||c==='Friend repaid';
+  $('desch').firstChild.textContent=loan?'Friend’s name, and what for':'Note';
+  for(const b of $('dates').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.d===f.day);
+  if(f.day!=='x')$('date').value=ago(+f.day);
+  const a=[],seen=new Set();for(const e of S.entries){const k=e.category+'|'+e.desc.trim().toLowerCase();if(e.desc&&e.type==='Expense'&&groupOf(e.category)==='Everyday'&&!seen.has(k)){seen.add(k);a.push(e)}if(a.length===4)break}
+  $('again').hidden=!a.length||f.edit||!!c;
+  $('againlist').innerHTML=a.map(e=>`<button type="button" data-v="${esc(e.id)}">${esc(e.desc.trim())}</button>`).join('');
+  $('past').innerHTML=[...new Set(S.entries.filter(e=>!c||e.category===c).map(e=>e.desc.trim()).filter(Boolean))].slice(0,30).map(d=>`<option value="${esc(d)}">`).join('');
+  drawSave();
+}
+function drawSave(){
+  const n=amount(),c=f.category,m=(dateOf()||'').slice(0,7),l=S.living.find(x=>x[0]===c);
+  let h='';
+  if($('amount').value&&!n)h='Enter a number above 0, with up to two decimals.';
+  else if(S.full&&l&&m){const old=f.edit&&f.was&&f.was.category===c&&f.was.date.startsWith(m)?f.was.amount:0,left=l[1]-spent(c,m)+old-n;
+    h=left>=0?`${c}: ${money(left,0)} left ${n?'after this':'this month'}`:`${c}: ${money(-left,0)} over budget ${n?'after this':'this month'}`}
+  $('hint').textContent=h;
+  const miss=!n?'Enter an amount':!c?'Choose a category':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
+  $('save').disabled=!!miss||busy;
+  $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${money(n)} to ${c}`);
+  $('cancel').hidden=!f.edit;
+}
+const key=()=>[amount(),f.category,dateOf()].join('|');
+
+function drawMonth(){
+  const now=iso(new Date()).slice(0,7),tot=S.living.reduce((t,l)=>t+l[1],0),use=S.living.reduce((t,l)=>t+spent(l[0],month),0),left=tot-use;
+  const [y,mm]=month.split('-').map(Number),days=new Date(y,mm,0).getDate(),day=new Date().getDate(),pace=month===now?day/days*100:null;
+  const bar=(s,b)=>`<div class="bar${s>b?' over':''}"><i style="width:${b?Math.min(100,s/b*100):s?100:0}%"></i>${pace===null?'':`<b style="left:${pace}%"></b>`}</div>`;
+  const per=month===now&&left>0?`${money(left/(days-day+1),0)} a day for the ${days-day+1} days left, counting today`:'';
+  $('h-month').innerHTML=`<div class="mon"><button data-m="-1" aria-label="Previous month">‹</button><h1 style="font-size:22px">${say(month,{month:'long',year:'numeric'})}</h1><button data-m="1" aria-label="Next month"${month>=now?' disabled style="opacity:.35"':''}>›</button></div>
+   <p class="fig big">${money(Math.abs(left),0)}</p><p style="margin:0 0 12px">SAR ${left<0?'over':'left of'} the ${money(tot,0)} living budget</p>${bar(use,tot)}<p class="hint">${per}</p>`;
+  const row=([c,b],p)=>{const s=spent(c,month),o=s>b&&p,es=S.entries.filter(e=>e.category===c&&e.type==='Expense'&&e.date.startsWith(month));
+    return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span><span>${esc(c)}</span><span class="fig">${money(s,0)} <small>of ${money(b,0)}</small></span></span>${p?bar(s,b):''}${o?`<small class="over-t">${money(s-b,0)} over</small>`:''}</button>`+
+     (open===c?`<div style="padding:4px 0 10px 14px">${es.map(e=>`<span style="display:flex;justify-content:space-between;gap:12px;padding:5px 0"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(e.desc.trim()||e.account)}</span><span class="fig">${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing logged this month.</span>'}</div>`:'')};
+  $('bars').innerHTML=`<h2>Everyday spending</h2>${pace===null?'':'<p class="note" style="margin:-4px 0 6px">The thin line on each bar marks today’s point in the month.</p>'}`+S.living.map(l=>row(l,true)).join('');
+  const fx=S.fixed.filter(l=>l[1]||spent(l[0],month));
+  $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2>'+fx.map(l=>row(l,false)).join(''):'';
+  $('kp').innerHTML=S.open.map(o=>`<div><span class="fig">${money(o[1],0)}</span>${esc(o[0])}</div>`).join('');
+}
+function drawList(){
+  const q=$('q').value.trim().toLowerCase(),es=S.entries.filter(e=>!q||[e.category,e.account,e.desc,e.by,e.amount].join(' ').toLowerCase().includes(q));
+  const now=iso(new Date()).slice(0,7),n=S.entries.filter(e=>e.date.startsWith(now)).length;
+  $('h-list').innerHTML=`<h1 style="font-size:32px;margin-top:8px">${n} ${n===1?'entry':'entries'} this month</h1><p class="hint">${S.full?'Tap an entry to repeat, edit or delete it.':'These are the entries you logged.'}</p>`;
+  let last='',h='';
+  for(const e of es.slice(0,150)){
+    if(e.date!==last){last=e.date;const t=es.filter(x=>x.date===last&&x.type==='Expense').reduce((a,x)=>a+x.amount,0);h+=`<p class="day"><span>${last===ago(0)?'Today':last===ago(1)?'Yesterday':say(last,{weekday:'short',day:'numeric',month:'short',year:last.slice(0,4)===now.slice(0,4)?undefined:'numeric'})}</span><span class="fig">${t?money(t):''}</span></p>`}
+    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span><span>${esc(e.desc.trim()||e.category)}</span><span class="fig">${e.type==='Income'?'+':''}${money(e.amount)}</span></span><small>${[e.desc.trim()?e.category:'',e.account,e.by].filter(Boolean).map(esc).join(', ')}</small></button>`;
+    if(open===e.id)h+=`<div class="acts"><button data-a="again">Log again</button>${e.own?'<button data-a="edit">Edit</button><button class="del" data-a="del">Delete</button>':'<span class="note">Logged in the form or Daily Log. Change it in the sheet.</span>'}</div>`;
+  }
+  $('entries').innerHTML=h||`<p class="note" style="margin-top:24px">${q?'Nothing matches that search.':'Nothing logged yet. Add your first entry from the Add tab.'}</p>`;
+}
+function draw(){
+  for(const v of ['add','month','list']){$('v-'+v).hidden=$('h-'+v).hidden=v!==view}
+  for(const b of document.querySelectorAll('nav button')){b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(b.dataset.v==='month')b.hidden=!S.full}
+  $('savebar').hidden=view!=='add';$('toast').style.bottom=view==='add'?'150px':'80px';
+  $('who').textContent=`Logging as ${S.who}`;$('out').hidden=!live;
+  view==='add'?drawAdd():view==='month'?drawMonth():drawList();
+}
+function go(v){view=v;open=null;draw();scrollTo(0,0)}
+function reset(){f=fresh();group='Everyday';warned='';for(const i of ['amount','desc','wname','wref'])$(i).value='';$('saveerr').textContent=''}
+function fill(e,edit){
+  reset();const card=e.category==='Card payment'&&S.accounts.find(a=>e.desc.startsWith('To '+a));
+  f={id:edit?e.id:newId(),edit,was:edit?e:null,category:e.category,account:S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:card||'',day:'0',watch:edit?e.watch:''};
+  group=groupOf(e.category);$('amount').value=edit?e.amount:'';
+  $('desc').value=card?e.desc.slice(card.length+5):e.desc.trim();
+  if(edit){if(e.category==='Watch purchase'){$('wname').value=e.watch}f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
+  go('add');$('amount').focus();
+}
+let tt;function toast(msg,undo){const t=$('toast');t.hidden=false;t.firstChild.textContent=msg;t.lastChild.hidden=!undo;t.lastChild.onclick=()=>{t.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,8000)}
+function lock(msg=''){keep('');token=null;$('app').hidden=$('load').hidden=true;$('lock').hidden=false;$('pinerr').textContent=msg;$('pin').value='';$('pin').focus()}
+async function run(n,a){try{S=await call(n,a);return true}catch(e){if(e.locked)lock(e.message);else if(view==='add')$('saveerr').textContent=e.message;else toast(e.message);return false}}
+function show(){$('lock').hidden=$('load').hidden=true;$('app').hidden=false;draw()}
+const pick=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v,b)});
+pick('groups',v=>{group=v;drawAdd()});
+pick('cats',v=>{f.category=f.category===v?'':v;f.watch='';drawAdd()});
+pick('accs',v=>{f.account=v;drawAdd()});
+pick('tos',v=>{f.to=v;drawAdd()});
+pick('againlist',v=>fill(S.entries.find(e=>e.id===v),false));
+$('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(b){f.day=b.dataset.d;drawAdd()}});
+$('date').addEventListener('change',()=>{f.day='x';drawAdd()});
+$('watchsel').addEventListener('change',e=>{f.watch=e.target.value;drawSave()});
+for(const i of ['amount','desc','wname'])$(i).addEventListener('input',drawSave);
+$('cancel').addEventListener('click',()=>{reset();go('list')});
+$('save').addEventListener('click',async()=>{
+  const c=f.category,n=amount(),d=dateOf();
+  if(!f.edit&&warned!==key()){const dup=S.entries.find(e=>e.amount===n&&e.category===c&&e.date===d);
+    if(dup){warned=key();$('saveerr').textContent=`${dup.by==='Daily Log'?'The Daily Log':dup.by} already has ${money(n)} under ${c} for that day. Save it anyway?`;drawSave();return}}
+  let desc=$('desc').value.trim();
+  if(c==='Card payment')desc='To '+f.to+(desc?': '+desc:'');
+  const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
+  if(watch&&!desc)desc=watch;
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,watch,ref:$('wref').value.trim()},edit=f.edit;
+  busy=true;$('saveerr').textContent='';drawSave();
+  const ok=await run('save',x);busy=false;
+  if(!ok){if(S)drawSave();return}
+  store.set('acc',f.account);reset();go(edit?'list':'add');
+  toast(`Saved ${money(n)} to ${c}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
+});
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(f.edit)reset();go(b.dataset.v)}});
+$('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;drawMonth()}});
+$('v-month').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){open=open===b.dataset.c?null:b.dataset.c;drawMonth()}});
+$('q').addEventListener('input',drawList);
+$('entries').addEventListener('click',async ev=>{
+  const r=ev.target.closest('[data-e]'),a=ev.target.closest('[data-a]');
+  if(r){open=open===r.dataset.e?null:r.dataset.e;drawList();return}
+  if(!a)return;const e=S.entries.find(x=>x.id===open);
+  if(a.dataset.a!=='del')return fill(e,a.dataset.a==='edit');
+  if(a.textContent!=='Tap again to delete'){a.textContent='Tap again to delete';return}
+  a.disabled=true;open=null;if(await run('remove',{id:e.id})){drawList();toast('Entry deleted')}else if(S)drawList();
+});
+$('out').addEventListener('click',()=>lock());
+$('pinform').addEventListener('submit',async e=>{e.preventDefault();$('pinerr').textContent='Checking…';
+  try{const r=await call('login',{pin:$('pin').value.trim()});token=r.token;keep(token);S=r.state;reset();view='add';show();toast('Signed in on this device')}catch(x){$('pinerr').textContent=x.message}});
+
+f=fresh();
+async function start(){
+  $('load').hidden=false;$('load').textContent='Opening your log…';
+  if(live){token=store.get('tok');if(!token)return lock()}
+  try{S=await call('state');if(live)keep(token);show()}catch(e){if(e.locked)return lock(e.message);
+    const b=document.createElement('button');b.className='go';b.textContent='Try again';b.style.marginTop='16px';b.onclick=start;$('load').textContent=e.message;$('load').append(b)}
+}
+start();
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&live&&token&&S&&view!=='add'&&await run('state'))draw()});
+}
+</script>
+</body>
+</html>
