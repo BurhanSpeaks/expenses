@@ -115,6 +115,9 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <select class="fld" id="watchsel" aria-labelledby="watchh"></select>
     <div class="two" id="watchnew"><input class="fld" id="wname" placeholder="Watch name" aria-label="Watch name"><input class="fld" id="wref" placeholder="Reference (optional)" aria-label="Reference"></div>
     <p class="note" id="watchnote"></p></div>
+  <div id="usdbox" hidden><h2><label for="usd">US dollars sent to IBKR</label></h2>
+    <input class="fld" id="usd" inputmode="decimal" autocomplete="off" placeholder="Leave empty for other investments">
+    <p class="note" id="usdnote"></p></div>
   <h2 id="acch">Paid with</h2><div class="rail" id="accs"></div>
   <div id="tobox" hidden><h2>Card you paid off</h2><div class="rail" id="tos"></div></div>
   <h2><label for="desc" id="desch">Note</label></h2>
@@ -217,7 +220,8 @@ async function call(n,a={}){
 const groupOf=c=>S.living.some(l=>l[0]===c)?'Everyday':OTHER.includes(c)?'Claims and watches':'Bills and trips';
 const sum=(es)=>es.reduce((t,e)=>t+e.amount,0);
 const spent=(c,m)=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===c&&e.date.startsWith(m)));
-const amount=()=>{const v=$('amount').value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
+const num=id=>{const v=$(id).value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
+const amount=()=>num('amount');
 const dateOf=()=>f.day==='x'?$('date').value:ago(+f.day);
 const on=(a,b)=>`aria-pressed="${a===b}"`;
 
@@ -249,6 +253,7 @@ function drawAdd(){
     const ws=S.watches.map(x=>x.name);if(f.watch&&sale&&!ws.includes(f.watch))ws.unshift(f.watch);
     $('watchsel').innerHTML='<option value="">Choose a watch</option>'+ws.map(n=>`<option${n===f.watch?' selected':''}>${esc(n)}</option>`).join('');
     $('watchnote').textContent=sale?'It will be marked Sold on your Watches tab, with this date and price.':'It will be added to your Watches tab as Own.'}
+  $('usdbox').hidden=c!=='Investment';
   $('desch').textContent=/friend/i.test(c)?'Friend’s name, and what for':'Note';
   for(const b of $('dates').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.d===f.day);
   if(f.day!=='x')$('date').value=ago(+f.day);
@@ -266,7 +271,9 @@ function drawSave(){
   else if(S.full&&l&&m){const old=f.edit&&f.was.category===c&&f.was.date.startsWith(m)?f.was.amount:0,left=l[1]-spent(c,m)+old-n;
     h=`${c}: ${money(Math.abs(left),0)} ${left>=0?'left':'over budget'} ${n?'after this':'this month'}`}
   $('hint').textContent=h;
-  const miss=!n?'Enter an amount':!c?'Choose a category':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
+  const u=num('usd'),inv=c==='Investment';
+  $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR for each dollar. That is ${money(Math.abs(n-u*3.75))} SAR ${n>=u*3.75?'more':'less'} than at the official 3.75 rate.`:'';
+  const miss=!n?'Enter an amount':!c?'Choose a category':inv&&$('usd').value&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
   $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}, ${SHORT[c]||c}`);
   $('cancel').hidden=!f.edit;
@@ -300,7 +307,7 @@ function drawList(){
   let last='',h='';
   for(const e of es.slice(0,150)){const k=DIR[e.type]||'out',n=e.desc.trim();
     if(e.date!==last){last=e.date;const t=sum(es.filter(x=>x.date===last&&x.type==='Expense'));h+=`<p class="day ln"><span>${last===ago(0)?'Today':last===ago(1)?'Yesterday':say(last,{weekday:'long',day:'numeric',month:'short',year:last.slice(0,4)===now.slice(0,4)?undefined:'numeric'})}</span><span class="n">${t?'−'+money(t):''}</span></p>`}
-    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||e.category)}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?SHORT[e.category]||e.category:'',e.account,S.full?e.by:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
+    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||e.category)}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?SHORT[e.category]||e.category:'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/e.usd,4)}`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
     if(open===e.id)h+=`<div class="acts"><button data-a="again">Log again</button>${e.own?'<button data-a="edit">Edit</button><button class="out" data-a="del">Delete</button>':'<span class="note">Logged in the form or Daily Log. Change it in the sheet.</span>'}</div>`;
   }
   $('entries').innerHTML=h||`<p class="note" style="margin-top:28px">${q||only!=='All'?'Nothing matches. Clear the search or choose All.':'Nothing logged yet. Add your first entry from the Add tab.'}</p>`;
@@ -317,13 +324,13 @@ function draw(){
 }
 const tint=()=>{const b=document.querySelector('.band');document.querySelector('meta[name=theme-color]').content={out:'#b3202f',in:'#0b7048',mv:'#1b5fae'}[$('app').hidden?'':$('app').dataset.dir]||'#232936'};
 function go(v){view=v;open=null;dayOn=0;draw();scrollTo(0,0)}
-function reset(type){f=fresh(type);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref'])$(i).value='';$('saveerr').textContent=''}
+function reset(type){f=fresh(type);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
   reset(typeOf(e.category));const card=e.category==='Card payment'&&S.accounts.find(a=>e.desc.startsWith('To '+a));
   Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:card||'',watch:edit?e.watch:''});
   group=groupOf(e.category);$('amount').value=edit?e.amount:'';
   $('desc').value=card?e.desc.slice(card.length+5):e.desc.trim();
-  if(edit){if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
+  if(edit){$('usd').value=e.usd||'';if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
   go('add');$('amount').focus();
 }
 let tt;function toast(msg,undo){const t=$('toast');t.hidden=true;void t.offsetWidth;t.hidden=false;t.firstChild.textContent=msg;t.lastChild.hidden=!undo;t.lastChild.onclick=()=>{t.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,8000)}
@@ -341,7 +348,7 @@ pick('againlist',v=>fill(S.entries.find(e=>e.id===v),false));
 $('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(b){f.day=b.dataset.d;drawAdd()}});
 $('date').addEventListener('change',()=>{f.day='x';drawAdd()});
 $('watchsel').addEventListener('change',e=>{f.watch=e.target.value;drawSave()});
-for(const i of ['amount','desc','wname'])$(i).addEventListener('input',drawSave);
+for(const i of ['amount','desc','wname','usd'])$(i).addEventListener('input',drawSave);
 $('cancel').addEventListener('click',()=>{reset();go('list')});
 $('save').addEventListener('click',async()=>{
   const c=f.category,n=amount(),d=dateOf();
@@ -351,7 +358,7 @@ $('save').addEventListener('click',async()=>{
   if(c==='Card payment')desc='To '+f.to+(desc?': '+desc:'');
   const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
   if(watch&&!desc)desc=watch;
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,watch,ref:$('wref').value.trim()},edit=f.edit,s=SIGN[f.type];
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,watch,ref:$('wref').value.trim(),usd:c==='Investment'?num('usd'):0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   const ok=await run('save',x);busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
