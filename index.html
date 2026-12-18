@@ -43,6 +43,10 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .top button{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .pend{color:#9a6a00;margin:-6px 0 8px 52px;font-size:13px}
+.grp{background:var(--fill);border-radius:20px;padding:2px 14px}.grp .ic{background:var(--bg)}.grp .bar{background:color-mix(in srgb,var(--line) 70%,var(--bg))}
+.grp>.row+.row,.grp>.row+.sub+.row,.grp>.pal+.pal,.grp .bill+.bill,.grp .bill+.more,.grp .more+.bill{border-top:1px solid var(--line)}.grp .pal{border-top:0}.grp .pal+.pal{border-top:1px solid var(--line)}
+.more{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;color:var(--in);font-weight:600;font-size:15px}.more span{flex:1;text-align:start}.more svg{width:20px;height:20px}.more svg:last-child{color:var(--soft)}
+.grp .acct,.grp .sub{padding-left:57px}
 </style>
 </head>
 <body>
@@ -56,7 +60,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 #load .go{--band:#232936;padding:0 32px}
 </style>
 <div id="lock" hidden><svg class="ros" viewBox="-100 -100 200 200" aria-hidden="true"></svg><div>
-  <h1>Expense log</h1><p>Enter your PIN. It decides whose name goes on the entries.</p>
+  <h1>Expense log</h1>
   <form id="pinform"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN"><button class="go">Open</button><p class="err" id="pinerr" role="alert"></p></form>
 </div></div>
 <p id="load">Opening your log…</p>
@@ -129,8 +133,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <div id="buybox" hidden><h2><label for="hold">What you bought</label></h2>
     <input class="fld" id="hold" list="holds" autocomplete="off" maxlength="120" placeholder="Fund or share name"><datalist id="holds"></datalist>
     <h2><label for="units">Units</label></h2>
-    <input class="fld" id="units" inputmode="decimal" autocomplete="off" placeholder="0">
-    <p class="note">Enter the dollars you spent, fees included, at the top. This is added to your Investments tab too.</p></div>
+    <input class="fld" id="units" inputmode="decimal" autocomplete="off" placeholder="0"></div>
   <div id="tobox" hidden><h2>To</h2><div class="rail" id="tos"></div></div>
   <div id="rcvbox" hidden><h2><label for="rcv">Rupees received (optional)</label></h2>
     <input class="fld" id="rcv" inputmode="decimal" autocomplete="off" placeholder="0.00">
@@ -164,7 +167,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .ln>.n{flex:none}.ln{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .sub{padding:0 0 12px 57px;font-size:15px}.sub .ln{padding:5px 0}
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px}.kp .n{font-size:26px;display:block}
-.bill{display:flex;align-items:center;gap:13px;padding:10px 0;border-top:1px solid var(--line)}.bill:first-of-type{border-top:0}
+.bill{display:flex;align-items:center;gap:13px;padding:11px 0}
 .bill .ic{width:44px;height:44px;font-size:17px;flex:none}.bill .ic svg{width:21px;height:21px}.bill>span:nth-child(2){flex:1}
 .bill small{display:block;color:var(--soft);font-size:14px}.bill .n{font-size:15.5px}
 .bill>button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--fill);font-weight:600;font-size:15px}
@@ -249,7 +252,7 @@ async function flush(){
   }}finally{flushing=false}
   saveQ();remix();if(S&&!$('app').hidden)draw();
   if(sent)toast(`Sent ${sent} saved ${sent===1?'entry':'entries'} to the sheet`);
-  else if(queue.some(q=>q.err))toast('Some entries could not be sent. Open Entries to fix them.');
+  else if(queue.some(q=>q.err))toast('Some entries could not be sent');
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
@@ -351,7 +354,7 @@ function drawAdd(){
   $('cats').innerHTML=l.map(x=>{const b=S.full&&t==='Expense'&&S.living.find(y=>y[0]===x),u=b&&b[1]?spent(x,m)/b[1]:0;
     const ring=b?`<svg class="r" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" stroke="var(--line)"/>${u?`<circle cx="30" cy="30" r="28" stroke="var(--${u>1?'out':'bar'})" pathLength="100" stroke-dasharray="${Math.min(100,u*100)} 100"/>`:''}</svg>`:'';
     return `<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(CN(x))}</button>`}).join('');
-  $('catnote').hidden=!NOTES[c];$('catnote').textContent=NOTES[c]||'';
+  $('catnote').hidden=true;
   $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'From':'Paid with';
   const acc=sortAcc(c,f.cur==='INR');
   if(f.account==='IBKR'&&c!=='Investment')f.account=store.get('acc')||'';
@@ -367,13 +370,13 @@ function drawAdd(){
   $('rcvbox').hidden=!rcvOn();
   $('accs').scrollLeft=L;$('tos').scrollLeft=T;
   const w=c==='Watch sale'||c==='Watch purchase';$('watchbox').hidden=!w;
-  if(w){const sale=c==='Watch sale';$('watchh').textContent=sale?'Which watch did you sell?':'What did you buy?';
+  if(w){const sale=c==='Watch sale';$('watchh').textContent=sale?'Watch sold':'Watch bought';
     $('watchsel').hidden=!sale;$('watchnew').hidden=sale;
     const ws=S.watches.map(x=>x.name);if(f.watch&&sale&&!ws.includes(f.watch))ws.unshift(f.watch);
     $('watchsel').innerHTML='<option value="">Choose a watch</option>'+ws.map(n=>`<option${n===f.watch?' selected':''}>${esc(n)}</option>`).join('');
-    $('watchnote').textContent=sale?'It will be marked Sold on your Watches tab, with this date and price.':'It will be added to your Watches tab as Own.'}
+    }
   $('usdbox').hidden=c!=='IBKR transfer';
-  $('desch').textContent=c===PAYBACK?'Who you paid back, and what for':/friend/i.test(c)?'Friend’s name, and what for':'Note';
+  $('desch').textContent=PALCATS.includes(c)?'Name':'Note';
   const pals=PALCATS.includes(c)?palNames(c):[];$('palbox').hidden=!pals.length;
   $('pals').innerHTML=pals.map(n=>`<button data-v="${esc(n)}" ${on(n,palOf($('desc').value))}>${esc(n)}</button>`).join('');
   for(const b of $('dates').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.d===f.day);
@@ -390,18 +393,18 @@ function drawSave(){
   document.querySelector('.amt').classList.toggle('long',$('amount').value.length>7);
   const rs=inr(),s=sar(),r=rateOf();
   let h='',conv='';
-  if(rs&&n)conv=!r||r.loading?'Getting the rupee rate…':`${money(s)} SAR at ${r.rate} INR per SAR${r.fallback?' (Settings rate, the live rate was not available)':r.date===ago(0)?' (today’s rate)':` (rate on ${say(r.date,{day:'numeric',month:'short'})})`}`;
-  if($('amount').value&&!n)h='Enter a number above 0, with up to two decimals.';
+  if(rs&&n)conv=!r||r.loading?'Getting the rate…':`= ${money(s)} SAR at ${r.rate}${r.fallback?' (Settings rate)':''}`;
+  if($('amount').value&&!n)h='Up to two decimals';
   else if(rs&&n&&!s)h=conv;
   else if(S.full&&l&&m){const old=f.edit&&f.was.category===c&&f.was.date.startsWith(m)?f.was.amount:0,left=l[1]-spent(c,m)+old-s;
-    h=`${CN(c)}: ${money(Math.abs(left),0)} ${left>=0?'left':'over budget'} ${n?'after this':'this month'}`}
+    h=`${CN(c)}: ${money(Math.abs(left),0)} ${left>=0?'left':'over'}${n?' after this':''}`}
   const ib=buying(),had=ib&&f.edit&&f.was.account==='IBKR'?f.was.usd:0;
-  if(ib&&n)h=`${money(sar())} SAR at your average rate. ${n<=S.ibkr.cash+had?money(S.ibkr.cash+had-n)+' USD left in IBKR.':''}`;
-  if(conv&&h!==conv)h=conv+(h?'. '+h:'');
+  if(ib&&n)h=`= ${money(sar())} SAR${n<=S.ibkr.cash+had?`. ${money(S.ibkr.cash+had-n)} USD left in IBKR`:''}`;
+  if(conv&&h!==conv)h=conv+(h?' · '+h:'');
   $('hint').textContent=h;
   const u=num('usd'),inv=c==='IBKR transfer';
-  const g=num('rcv');$('rcvnote').textContent=rcvOn()?(g&&n?`${money(g/n,4)} INR per SAR, saved with the entry.`:`Adds what ${f.to} got. Leave it empty to use the Settings rate.`):'';
-  $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR for each dollar. That is ${money(Math.abs(n-u*3.75))} SAR ${n>=u*3.75?'more':'less'} than at the official 3.75 rate.`:'';
+  const g=num('rcv');$('rcvnote').textContent=rcvOn()&&g&&n?`${money(g/n,4)} INR per SAR`:'';
+  $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR per USD`:'';
   const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK?'Enter who you paid back':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
   $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib?' USD':rs?' INR':''}, ${CN(c)}`);
@@ -415,7 +418,7 @@ function drawMonth(){
   const es=S.entries.filter(e=>e.date.startsWith(month)),o=sum(es.filter(spend)),inn=sum(es.filter(earn));
   const bar=(s,b,p=pace)=>`<span class="bar${s>b?' over':''}" style="display:block"><i style="width:${b?Math.min(100,s/b*100):s?100:0}%"></i>${p===null?'':`<b style="left:${pace}%"></b>`}</span>`;
   $('h-month').innerHTML=`<div class="mon"><button data-m="-1" aria-label="Previous month">${svg('M15 5l-7 7 7 7')}</button><h1>${say(month,{month:'long',year:'numeric'})}</h1><button data-m="1" aria-label="Next month"${month>=now?' disabled':''}>${svg('M9 5l7 7-7 7')}</button></div>
-   <p class="n big">${money(Math.abs(left),0)}</p><p style="margin-bottom:14px">SAR ${left<0?'over':'left of'} the ${money(tot,0)} living budget</p>${bar(use,tot)}<p class="hint">${cur&&left>0?`${money(left/(days-day+1),0)} a day for the ${days-day+1} days left, counting today`:''}</p>`;
+   <p class="n big">${money(Math.abs(left),0)}</p><p style="margin-bottom:14px">SAR ${left<0?'over':'left of'} ${money(tot,0)}</p>${bar(use,tot)}<p class="hint">${cur&&left>0?`${money(left/(days-day+1),0)} a day for ${days-day+1} days`:''}</p>`;
   $('flow').innerHTML=`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span></div>`;
   const per=Array.from({length:days},(_,i)=>sum(es.filter(e=>e.type==='Expense'&&groupOf(e.category)==='Everyday'&&+e.date.slice(8)===i+1))),mx=Math.max(...per);
   const d=dayOn||(cur?day:per.indexOf(mx)+1);
@@ -423,20 +426,20 @@ function drawMonth(){
    <div class="days">${per.map((v,i)=>`<button data-d="${i+1}" ${on(i+1,d)} aria-label="${i+1}: ${money(v)}"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i></button>`).join('')}</div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span>29</span></div>`:'';
   const row=([c,b],p)=>{const s=spent(c,month),l=es.filter(e=>e.category===c&&e.type==='Expense');
     return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span class="ic">${icon(c)}</span><span><span class="ln"><span>${esc(CN(c))}</span><span><span class="n">${money(s,0)}</span> <span style="color:var(--soft)">of ${money(b,0)}</span></span></span>${bar(s,b,p)}${s>b?`<small class="out">${money(s-b,0)} over</small>`:''}</span></button>`+
-     (open===c?`<div class="sub">${l.map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(e.desc.trim()||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing logged this month.</span>'}</div>`:'')};
-  $('bars').innerHTML=(pace===null?'':'<p class="note" style="margin:-8px 0 6px">The thin line marks today’s point in the month.</p>')+S.living.map(l=>row(l,pace)).join('');
+     (open===c?`<div class="sub">${l.map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(e.desc.trim()||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing this month</span>'}</div>`:'')};
+  $('bars').innerHTML=`<div class="grp">${S.living.map(l=>row(l,pace)).join('')}</div>`;
   const fx=S.fixed.filter(l=>l[1]||spent(l[0],month));
-  $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2>'+fx.map(l=>row(l,null)).join(''):'';
+  $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2><div class="grp">'+fx.map(l=>row(l,null)).join('')+'</div>':'';
   const ks=p=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===KASH&&e.date.startsWith(p)));
   $('kash').innerHTML=ks(month.slice(0,4))?`<h2>${KASH}</h2><div class="kp"><div><span class="n">${money(ks(month),0)}</span>This month</div><div><span class="n">${money(ks(month.slice(0,4)),0)}</span>In ${month.slice(0,4)}</div></div>`:'';
   $('bills').innerHTML=drawBills();
   const book=palBook().filter(x=>Math.abs(x.lent-x.back)>.5||x.paid);
-  $('pal').innerHTML=book.length?'<h2>Friends</h2>'+book.map(x=>{const o=x.lent-x.back;
-    return `<div class="pal"><span><span style="font-weight:600">${esc(x.name)}</span><small>${[x.lent?'Lent '+money(x.lent):'',x.back?'paid you back '+money(x.back):'',x.paid?'you paid back '+money(x.paid):''].filter(Boolean).join(', ')}</small></span><span class="n ${o>.5?'in':''}">${o>.5?money(o)+' to get back':o<-.5?money(-o)+' more than lent':x.paid&&!x.lent?'Paid '+money(x.paid):'Settled'}</span></div>`}).join(''):'';
+  $('pal').innerHTML=book.length?'<h2>Friends</h2><div class="grp">'+book.map(x=>{const o=x.lent-x.back;
+    return `<div class="pal"><span><span style="font-weight:600">${esc(x.name)}</span><small>${[x.lent?'Lent '+money(x.lent):'',x.back?'paid you back '+money(x.back):'',x.paid?'you paid back '+money(x.paid):''].filter(Boolean).join(', ')}</small></span><span class="n ${o>.5?'in':''}">${o>.5?money(o)+' to get back':o<-.5?money(-o)+' more than lent':x.paid&&!x.lent?'Paid '+money(x.paid):'Settled'}</span></div>`}).join('')+'</div>':'';
   $('kp').innerHTML=S.open.map(x=>`<div><span class="n">${money(x[1],0)}</span>${esc(x[0])}</div>`).join('');
 }
 // Bills on the Bills tab, card payments and Planned Items, for the month on screen.
-let billList=[];
+let billList=[],showDone=false;
 const DONE='M5 12.500l4.500 4.500L19 7';
 const guess=n=>{const t=[[/allowance/i,'Allowance'],[/bonus/i,'Bonus'],[/claims? received/i,'Work reimbursement'],[/rent/i,'Rent'],[/car insurance/i,'Car insurance'],[/dependent fee/i,'Dependent fees'],[/vacation/i,'Vacation'],[/^repay/i,'Debt repayment']].find(x=>x[0].test(n));return t&&S.categories.includes(t[1])?t[1]:''};
 const ord=d=>d+(d%10===1&&d!==11?'st':d%10===2&&d!==12?'nd':d%10===3&&d!==13?'rd':'th');
@@ -468,13 +471,14 @@ function drawBills(){
   const rows=billList.map((r,i)=>{
     const b=r.b||{},due=b.day?`${ord(b.day)} ${say(month,{month:'short'})}`:'',late=cur&&b.day&&today>b.day&&!r.done;
     const st=r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
-      :r.card?[r.paid?`Paid ${money(r.paid,0)} this month`:'',`${money(r.amount)} ${r.unit} owed now`].filter(Boolean).join('. ')
-      :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} logged`:r.plan?(r.inflow?'Expected this month':'Planned this month'):'Not logged yet';
-    const when=r.done||r.plan?'':late?` <span class="warn">Was due ${due}</span>`:due?`. Due ${due}`:'';
-    const pickDay=!r.done&&!r.plan&&!b.day&&cur?' '+dayPick(b):'';
+      :r.card?(r.paid?`Paid ${money(r.paid,0)} this month`:'Owed')
+      :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):'Not paid';
+    const when=r.done||r.plan?'':late?` · <span class="warn">was due ${due}</span>`:due?` · due ${due}`:'';
+    const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
     return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.done||month>now?'':`<button data-pay="${i}">${r.inflow?'Got it':r.card?'Pay':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
-  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${billList.filter(r=>r.done).length} of ${billList.length} done</span></h2>${open.length?`<p class="note" style="margin:-6px 0 8px">${left>=1?`About ${money(left,0)} SAR of bills still to pay, not counting cards. `:''}Mark paid fills in the entry for you to check and save.</p>`:''}${rows.join('')}`;
+  const nd=billList.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].done),done=rows.filter((_,i)=>billList[i].done);
+  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+billList.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`;
 }
 function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
@@ -497,11 +501,11 @@ function drawList(){
   for(const e of es.slice(0,150)){const k=DIR[e.type]||'out',n=clean(e.desc),ri=inrOf(e);
     if(e.date!==last){last=e.date;const t=sum(es.filter(x=>x.date===last&&x.type==='Expense'));h+=`<p class="day ln"><span>${last===ago(0)?'Today':last===ago(1)?'Yesterday':say(last,{weekday:'long',day:'numeric',month:'short',year:last.slice(0,4)===now.slice(0,4)?undefined:'numeric'})}</span><span class="n">${t?'−'+money(t):''}</span></p>`}
     h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||CN(e.category))}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?CN(e.category):'',ri?money(ri)+(/ INR received at /.test(e.desc)?' INR received':' INR'):'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/e.usd,4)}`:'',e.units?`${e.units} units`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
-    if(e.pending)h+=`<p class="note pend">${e.err?'Could not send: '+esc(e.err):'Waiting to send. It goes to the sheet when you are back online.'}</p>`;
+    if(e.pending)h+=`<p class="note pend">${e.err?'Could not send: '+esc(e.err):'Waiting to send'}</p>`;
     if(open===e.id&&e.pending)h+=`<div class="acts">${e.err?'<button data-a="fix">Fix and save</button>':''}<button class="out" data-a="drop">Delete</button></div>`;
-    else if(open===e.id)h+=`<div class="acts"><button data-a="again">Log again</button>${e.own?'<button data-a="edit">Edit</button><button class="out" data-a="del">Delete</button>':'<span class="note">Logged in the form or Daily Log. Change it in the sheet.</span>'}</div>`;
+    else if(open===e.id)h+=`<div class="acts"><button data-a="again">Log again</button>${e.own?'<button data-a="edit">Edit</button><button class="out" data-a="del">Delete</button>':'<span class="note" style="margin:0;align-self:center">Edit in the sheet</span>'}</div>`;
   }
-  $('entries').innerHTML=h||`<p class="note" style="margin-top:28px">${q||only!=='All'?'Nothing matches. Clear the search or choose All.':'Nothing logged yet. Add your first entry from the Add tab.'}</p>`;
+  $('entries').innerHTML=h||`<p class="note" style="margin-top:28px">${q||only!=='All'?'Nothing matches':'Nothing logged yet'}</p>`;
 }
 function draw(){
   if(view==='bal'&&!S.balances)view='add';
@@ -510,7 +514,7 @@ function draw(){
   view==='add'?$('app').dataset.dir=DIR[f.type]:delete $('app').dataset.dir;
   document.querySelectorAll('.ros')[1].style.transform=`rotate(${view!=='add'?0:{Expense:20,Income:60,Transfer:100}[f.type]}deg)`;
   $('savebar').hidden=view!=='add';$('toast').style.setProperty('--up',view==='add'?'140px':'74px');
-  $('who').textContent=`Logging as ${S.who}`+(offline?' · offline':'')+(queue.length?` · ${queue.length} waiting`:'');
+  $('who').textContent=S.who+(offline?' · offline':'')+(queue.length?` · ${queue.length} waiting`:'');
   view==='add'?drawAdd():view==='month'?drawMonth():view==='bal'?drawBal():drawList();
   tint();
 }
@@ -520,32 +524,31 @@ const ORDER=['Bank and cash','India accounts','Credit cards','India cards','Othe
 const short=d=>say(d,{day:'numeric',month:'short'});
 function checked(b){
   if(!b.account)return '';
-  if(!b.checked)return '<span class="warn">Not checked yet</span>';
-  const days=Math.round((new Date(ago(0))-new Date(b.checked))/864e5),t=days<=0?'Checked today':days===1?'Checked yesterday':'Checked '+short(b.checked);
-  return days>14?`<span class="warn">${t}</span>`:t;
+  if(!b.checked)return '<span class="warn">Not checked</span>';
+  const days=Math.round((new Date(ago(0))-new Date(b.checked))/864e5);
+  return days>14?`<span class="warn">Checked ${short(b.checked)}</span>`:'';
 }
 // Entries for one account, newest first: paid with it, or a card payment into it.
 const toOf=e=>e.type==='Transfer'&&[...S.accounts].sort((a,b)=>b.length-a.length).find(a=>e.desc===('To '+a)||e.desc.startsWith('To '+a+':')||e.desc.startsWith('To '+a+' ·'))||'';
 const txOf=a=>S.entries.filter(e=>e.account.toLowerCase()===a.toLowerCase()||toOf(e)===a);
 function txList(b){
   const es=txOf(b.account),r=RUPEE(b),since=b.since||0,sd=since?iso(new Date(since)):'';
-  if(!es.length)return '<p class="note">No entries for this account yet. New ones will show here and move the balance.</p>';
+  if(!es.length)return '<p class="note">No entries yet</p>';
   // Entries logged after the balance was set come first, even if they are dated earlier.
   const isAfter=e=>!since||(e.t?e.t>since:e.date>sd),list=[...es.filter(isAfter),...es.filter(e=>!isAfter(e))];
   let h='',line=false;
   for(const e of list.slice(0,40)){
     const after=isAfter(e);
-    if(!after&&!line){line=true;h+=`<p class="chk">Balance set ${short(sd)}, ${new Date(since).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Entries above this line moved it.</p>`}
+    if(!after&&!line){line=true;h+=`<p class="chk">Balance set ${short(sd)}, ${new Date(since).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</p>`}
     const into=e.account.toLowerCase()!==b.account.toLowerCase(),plus=into||e.type==='Income';
     const amt=r?(inrOf(e)||e.amount*(S.rate||0)):e.amount,u=r?' INR':'';
     h+=`<div class="tx"><span><span style="font-weight:600">${esc(clean(e.desc)||CN(e.category))}</span><small>${esc([e.date===ago(0)?'Today':e.date===ago(1)?'Yesterday':short(e.date),into?(e.category==='Card payment'?'Card payment from ':'Transfer from ')+e.account:CN(e.category)].join(', '))}</small></span><span class="n ${plus?'in':'out'}">${plus?'+':'−'}${money(amt)}${u}</span></div>`;
   }
-  if(!line&&since)h+=`<p class="chk">Balance set ${short(sd)}. Everything above moved it.</p>`;
-  if(since&&!es.some(isAfter))h=`<p class="note">Nothing logged since the balance was set.</p>`+h;
-  return h+(es.length>40?'<p class="note">Showing the latest 40. The Entries tab has the rest.</p>':'');
+  if(!line&&since)h+=`<p class="chk">Balance set ${short(sd)}</p>`;
+  return h+(es.length>40?'<p class="note">Latest 40 shown</p>':'');
 }
 function nwChart(h){
-  if(!h||h.length<2)return '<p class="hint">Your net worth chart starts today. It adds a point each day you open the app.</p>';
+  if(!h||h.length<2)return '';
   const W=300,H=72,v=h.map(x=>x.value),lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,d=v[v.length-1]-v[0];
   const pts=h.map((x,i)=>`${(i/(h.length-1)*W).toFixed(1)},${(H-5-(x.value-lo)/r*(H-10)).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:72px;margin-top:16px;display:block" role="img" aria-label="Net worth from ${short(h[0].date)} to today"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><p class="hint">${d>=0?'Up':'Down'} ${money(Math.abs(d),0)} SAR since ${short(h[0].date)}</p>`;
@@ -553,22 +556,22 @@ function nwChart(h){
 function balForm(b){
   const av=b.kind==='inrcard'&&b.limit,fs=av?[{name:'avail',label:'Available',unit:'INR',value:left(b)}]:b.fields;
   return `<form class="bed" data-k="${esc(b.key)}"${av?` data-lim="${b.limit}"`:''}>${fs.map(x=>`<label for="bf-${x.name}">${esc(x.label)}${/card/.test(b.kind)&&x.name==='avail'?' to spend now':''}</label><div class="bu"><input class="fld" id="bf-${x.name}" name="${x.name}" inputmode="decimal" autocomplete="off" value="${x.value}"><span>${x.unit}</span></div>`).join('')}
-    <p class="note">${b.account?'Type what the bank app shows now. Entries you log after this will move it from here.':esc(KSH(b.note||''))}</p><p class="err" id="berr" role="alert"></p>
+    <p class="err" id="berr" role="alert"></p>
     <div class="row2"><button class="go"${bbusy?' disabled':''}>${bbusy?'Saving…':'Save balance'}</button><button type="button" data-x="cancel">Cancel</button></div></form>`;
 }
 function drawBal(){
   const nw=S.netWorth;
-  $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth on your Net Worth tab</p>`}${nwChart(S.history)}<p class="hint">Tap an account to see its entries. Balances move with each entry you log.</p>`;
+  $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth</p>`}${nwChart(S.history)}`;
   const groups=[...new Set(S.balances.map(b=>b.group))].sort((a,b)=>(ORDER.indexOf(a)+99)%99-(ORDER.indexOf(b)+99)%99);
-  const val=b=>b.kind==='inrcard'&&b.limit?`${money(left(b))} INR`:b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?money(b.fields[0].value):money(b.shown);
-  const sub=b=>b.kind==='card'?`Available. Owed ${money(b.shown)}`:b.kind==='inrcard'?(b.limit?`Available. Owed ${money(b.fields[0].value)} INR, ${money(b.shown)} SAR`:`Owed, ${money(b.shown)} SAR`):b.kind==='inr'?`${money(b.shown)} SAR`:'';
+  const val=b=>b.kind==='inrcard'&&b.limit?`${money(left(b))} INR left`:b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?`${money(b.fields[0].value)} left`:money(b.shown);
+  const sub=b=>b.kind==='card'?`${money(b.shown)} owed`:b.kind==='inrcard'?(b.limit?`${money(b.fields[0].value)} INR owed`:`${money(b.shown)} SAR`):b.kind==='inr'?`${money(b.shown)} SAR`:'';
   const ico=b=>svg(/card/i.test(b.kind)?CARD:/cash/i.test(b.label)?CASH:BANK);
   const owes=g=>/card|owe/i.test(g);
   $('bals').innerHTML=groups.map(g=>{const bs=S.balances.filter(b=>b.group===g),t=bs.reduce((x,b)=>x+b.shown,0);
-    return `<h2 class="ln"><span>${esc(KSH(g))}</span><span class="n">${money(t,0)} SAR${owes(g)?' owed':''}</span></h2>`+bs.map(b=>{
+    return `<h2 class="ln"><span>${esc(KSH(g))}</span><span class="n">${money(t,0)} SAR${owes(g)?' owed':''}</span></h2><div class="grp">`+bs.map(b=>{
     const o=bopen===b.key,cbl=/card/.test(b.kind)&&cardBill(b.account),dd=cbl&&dueOf(cbl),line=[sub(b),dd?'Due '+short(dd):'',checked(b)].filter(Boolean).join('. ');
     return `<button class="row" data-b="${esc(b.key)}" aria-expanded="${o}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(KSH(b.label))}</span><span class="n">${val(b)}</span></span>${line?`<small>${line}</small>`:''}</span></button>`+
-    (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button>${cbl?`<span class="note" style="margin:0;align-self:center">Payment due on the${dayPick(cbl)}</span>`:''}</div>`}${b.account?txList(b):'<p class="note">Not linked to an account in the app, so entries don’t move it.</p>'}</div>`:'');}).join('')}).join('');
+    (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button>${cbl?`<span class="note" style="margin:0;align-self:center">Due${dayPick(cbl)}</span>`:''}</div>`}${b.account?txList(b):''}</div>`:'');}).join('')+'</div>'}).join('');
 }
 function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
@@ -621,7 +624,7 @@ $('save').addEventListener('click',async()=>{
     else if(e.locked){busy=false;return lock(e.message)}else $('saveerr').textContent=e.message}
   busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
-  if(queued){if(!ib)store.set('acc',f.account);reset();go('add');toast(`No connection. Kept ${s} ${rs?money(typed)+' INR':money(n)}, ${CN(c)} on this phone. It goes to the sheet when you are back online.`);return}
+  if(queued){if(!ib)store.set('acc',f.account);reset();go('add');toast(`Offline. ${s} ${rs?money(typed)+' INR':money(n)}, ${CN(c)} will send later`);return}
   const nb=balOf(f.account),tb=f.type==='Transfer'&&balOf(f.to),after=[nb,tb].filter(Boolean).map(b=>`. ${KSH(b.label)} now ${nowTxt(b)}`).join('');
   if(!ib)store.set('acc',f.account);reset();go(edit?'list':'add');
   toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':money(n)}, ${CN(c)}${after}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
@@ -643,7 +646,7 @@ $('bals').addEventListener('submit',async e=>{
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
-$('v-month').addEventListener('click',e=>{const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+$('v-month').addEventListener('click',e=>{const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
