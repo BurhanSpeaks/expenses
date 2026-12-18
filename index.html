@@ -240,7 +240,10 @@ const clean=d=>d.trim().replace(INR_TAG,'').trim();
 const inrOf=e=>e.inr||(()=>{const m=e.desc.trim().match(INR_TAG);return m?+m[1].replace(/,/g,''):0})();
 const balOf=a=>(S.balances||[]).find(b=>b.account&&b.account.toLowerCase()===String(a).toLowerCase());
 const RUPEE=b=>b.kind==='inr'||b.kind==='inrcard';
-const nowTxt=(b,d=2)=>{const v=b.fields[0].value;return b.kind==='card'?`${money(v,d)} left`:b.kind==='inrcard'?`${money(v,d)} INR owed`:`${money(v,d)} ${RUPEE(b)?'INR':'SAR'}`};
+const KSH=s=>String(s).replace(/\bIndia\b/g,'Kashmir');
+// ICICI cards keep what is owed on the sheet; the app shows what is left of the limit, like the SAR cards.
+const left=b=>Math.round((b.limit-b.fields[0].value)*100)/100;
+const nowTxt=(b,d=2)=>{const v=b.fields[0].value;return b.kind==='card'?`${money(v,d)} left`:b.kind==='inrcard'?(b.limit?`${money(left(b),d)} INR left`:`${money(v,d)} INR owed`):`${money(v,d)} ${RUPEE(b)?'INR':'SAR'}`};
 const fresh=(type='Expense')=>{const a=store.get('acc')||'';return{id:newId(),edit:false,type,category:'',account:a,to:'',day:'0',watch:'',cur:INDIA.test(a)?'INR':'SAR'}};
 const keep=t=>store.set('tok',t||null);
 async function call(n,a={}){
@@ -419,22 +422,23 @@ function txList(b){
   return h+(es.length>40?'<p class="note">Showing the latest 40. The Entries tab has the rest.</p>':'');
 }
 function balForm(b){
-  return `<form class="bed" data-k="${esc(b.key)}">${b.fields.map(x=>`<label for="bf-${x.name}">${esc(x.label)}${b.kind==='card'&&x.name==='avail'?' to spend now':''}</label><div class="bu"><input class="fld" id="bf-${x.name}" name="${x.name}" inputmode="decimal" autocomplete="off" value="${x.value}"><span>${x.unit}</span></div>`).join('')}
-    <p class="note">${b.account?'Type what the bank app shows now. Entries you log after this will move it from here.':esc(b.note||'')}</p><p class="err" id="berr" role="alert"></p>
+  const av=b.kind==='inrcard'&&b.limit,fs=av?[{name:'avail',label:'Available',unit:'INR',value:left(b)}]:b.fields;
+  return `<form class="bed" data-k="${esc(b.key)}"${av?` data-lim="${b.limit}"`:''}>${fs.map(x=>`<label for="bf-${x.name}">${esc(x.label)}${/card/.test(b.kind)&&x.name==='avail'?' to spend now':''}</label><div class="bu"><input class="fld" id="bf-${x.name}" name="${x.name}" inputmode="decimal" autocomplete="off" value="${x.value}"><span>${x.unit}</span></div>`).join('')}
+    <p class="note">${b.account?'Type what the bank app shows now. Entries you log after this will move it from here.':esc(KSH(b.note||''))}</p><p class="err" id="berr" role="alert"></p>
     <div class="row2"><button class="go"${bbusy?' disabled':''}>${bbusy?'Saving…':'Save balance'}</button><button type="button" data-x="cancel">Cancel</button></div></form>`;
 }
 function drawBal(){
   const nw=S.netWorth;
   $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth on your Net Worth tab</p>`}<p class="hint">Tap an account to see its entries. Balances move with each entry you log.</p>`;
   const groups=[...new Set(S.balances.map(b=>b.group))].sort((a,b)=>(ORDER.indexOf(a)+99)%99-(ORDER.indexOf(b)+99)%99);
-  const val=b=>b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?money(b.fields[0].value):money(b.shown);
-  const sub=b=>b.kind==='card'?`Available. Owed ${money(b.shown)}`:b.kind==='inrcard'?`Owed, ${money(b.shown)} SAR${b.limit?'. Limit '+money(b.limit,0)+' INR':''}`:b.kind==='inr'?`${money(b.shown)} SAR`:'';
+  const val=b=>b.kind==='inrcard'&&b.limit?`${money(left(b))} INR`:b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?money(b.fields[0].value):money(b.shown);
+  const sub=b=>b.kind==='card'?`Available. Owed ${money(b.shown)}`:b.kind==='inrcard'?(b.limit?`Available. Owed ${money(b.fields[0].value)} INR, ${money(b.shown)} SAR`:`Owed, ${money(b.shown)} SAR`):b.kind==='inr'?`${money(b.shown)} SAR`:'';
   const ico=b=>svg(/card/i.test(b.kind)?CARD:/cash/i.test(b.label)?CASH:BANK);
   const owes=g=>/card|owe/i.test(g);
   $('bals').innerHTML=groups.map(g=>{const bs=S.balances.filter(b=>b.group===g),t=bs.reduce((x,b)=>x+b.shown,0);
-    return `<h2 class="ln"><span>${esc(g)}</span><span class="n">${money(t,0)} SAR${owes(g)?' owed':''}</span></h2>`+bs.map(b=>{
+    return `<h2 class="ln"><span>${esc(KSH(g))}</span><span class="n">${money(t,0)} SAR${owes(g)?' owed':''}</span></h2>`+bs.map(b=>{
     const o=bopen===b.key,line=[sub(b),checked(b)].filter(Boolean).join('. ');
-    return `<button class="row" data-b="${esc(b.key)}" aria-expanded="${o}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(b.label)}</span><span class="n">${val(b)}</span></span>${line?`<small>${line}</small>`:''}</span></button>`+
+    return `<button class="row" data-b="${esc(b.key)}" aria-expanded="${o}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(KSH(b.label))}</span><span class="n">${val(b)}</span></span>${line?`<small>${line}</small>`:''}</span></button>`+
     (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button></div>`}${b.account?txList(b):'<p class="note">Not linked to an account in the app, so entries don’t move it.</p>'}</div>`:'');}).join('')}).join('');
 }
 function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
@@ -483,7 +487,7 @@ $('save').addEventListener('click',async()=>{
   busy=true;$('saveerr').textContent='';drawSave();
   const ok=await run('save',x);busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
-  const nb=balOf(f.account),tb=f.type==='Transfer'&&balOf(f.to),after=[nb,tb].filter(Boolean).map(b=>`. ${b.label} now ${nowTxt(b)}`).join('');
+  const nb=balOf(f.account),tb=f.type==='Transfer'&&balOf(f.to),after=[nb,tb].filter(Boolean).map(b=>`. ${KSH(b.label)} now ${nowTxt(b)}`).join('');
   if(!ib)store.set('acc',f.account);reset();go(edit?'list':'add');
   toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':money(n)}, ${c}${after}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
 });
@@ -493,10 +497,13 @@ $('bals').addEventListener('click',e=>{if(bbusy)return;const b=e.target.closest(
 $('bals').addEventListener('submit',async e=>{
   e.preventDefault();if(bbusy)return;const fm=e.target,fields={};
   for(const i of fm.querySelectorAll('input')){const v=i.value.replace(/[,\s]/g,'');if(!/^\d+(\.\d{1,2})?$/.test(v)){$('berr').textContent='Enter a number, 0 or more, with up to two decimals.';i.focus();return}fields[i.name]=v}
+  const lim=Number(fm.dataset.lim||0);let msg='';
+  if(lim){const a=Number(fields.avail);if(a>lim){$('berr').textContent=`Available can’t be more than the ${money(lim,0)} INR limit.`;return}
+    delete fields.avail;fields.owed=(Math.round((lim-a)*100)/100).toFixed(2);const b=S.balances.find(x=>x.key===fm.dataset.k);msg=`${KSH(b.label)}: ${money(a)} INR left`}
   bbusy=true;drawBal();
   try{S=await call('balance',{key:fm.dataset.k,fields})}catch(x){bbusy=false;if(x.locked)return lock(x.message);drawBal();$('berr').textContent=x.message;return}
   bbusy=false;bedit=null;const d=S.done||{};draw();
-  toast(d.message||'Balance updated',async()=>{try{S=await call('undoBalance');draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
+  toast(msg||d.message||'Balance updated',async()=>{try{S=await call('undoBalance');draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
 });
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
