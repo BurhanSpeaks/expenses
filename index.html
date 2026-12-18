@@ -72,15 +72,18 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .amt input{flex:1;width:100%;border:0;background:none;padding:0;outline:0;caret-color:#fff}
 .amt input::placeholder{color:#ffffff73}
 .hint{min-height:22px;font-size:15px;margin-top:10px}
+#unit{align-self:center;font-size:18px;font-weight:700;background:#ffffff26;border-radius:12px;min-height:44px;min-width:64px;padding:0 12px;color:#fff}
+#unit:disabled{background:none;cursor:default}
 </style>
 <header class="band"><svg class="ros" viewBox="-100 -100 200 200" aria-hidden="true"></svg><div class="wrap">
   <div class="top"><span id="who"></span><button id="out" aria-label="Lock the app"><svg class="i" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg></button></div>
   <section id="h-add">
     <div class="seg" id="types"><button data-v="Expense">Money out</button><button data-v="Income">Money in</button><button data-v="Transfer">Transfer</button></div>
-    <div class="amt"><b id="sign" aria-hidden="true">−</b><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Amount"><span id="unit">SAR</span></div>
+    <div class="amt"><b id="sign" aria-hidden="true">−</b><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Amount"><button type="button" id="unit" aria-label="Currency: SAR. Tap to switch to INR">SAR</button></div>
     <p class="hint" id="hint" aria-live="polite"></p></section>
   <section id="h-month" hidden></section>
   <section id="h-list" hidden></section>
+  <section id="h-bal" hidden></section>
 </div></header>
 
 <main class="wrap">
@@ -162,6 +165,13 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .acts{display:flex;gap:8px;flex-wrap:wrap;padding:2px 0 14px 57px}
 .acts button{min-height:44px;border-radius:22px;background:var(--fill);padding:0 18px;font-weight:600}
 </style>
+<style>
+.bed{padding:0 0 18px 57px}
+.bed label{display:block;font-size:15px;font-weight:600;margin:6px 0 6px}
+.bed .go{margin-top:14px}
+.bu{display:flex;align-items:center;gap:10px;margin-bottom:6px}.bu span{color:var(--soft);font-weight:600}
+</style>
+<section id="v-bal" hidden><div id="bals"></div></section>
 <section id="v-list" hidden>
   <input class="fld" id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search entries" style="margin-top:18px">
   <div id="entries"></div>
@@ -180,7 +190,7 @@ nav [aria-current=page]{color:var(--d);font-weight:700}nav [aria-current=page] s
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <div class="dock"><div class="wrap">
   <div id="savebar"><button class="go" id="save">Save</button><button id="cancel" hidden>Cancel edit</button></div>
-  <nav><button data-v="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8"/></svg>Add</button><button data-v="month"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Month</button><button data-v="list"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Entries</button></nav>
+  <nav><button data-v="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8"/></svg>Add</button><button data-v="month"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Month</button><button data-v="list"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Entries</button><button data-v="bal" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M15 13.500h2"/></svg>Balances</button></nav>
 </div></div>
 </div>
 
@@ -212,8 +222,9 @@ const SHORT={'Work expense (claimable)':'Work expense'};
 for(const s of document.querySelectorAll('.ros')){let d='';for(let k=0;k<22;k++){const R=34+k*2.6;for(let i=0;i<=240;i++){const t=i/240*Math.PI*2,r=R*(1+.2*Math.sin(9*t+k*.28));d+=(i?'L':'M')+(r*Math.cos(t)).toFixed(1)+' '+(r*Math.sin(t)).toFixed(1)}}
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);s.append(p)}
 
-let S=null,token=null,view='add',group='Everyday',month=iso(new Date()).slice(0,7),open=null,busy=false,warned='',only='All',dayOn=0,f={};
-const fresh=(type='Expense')=>({id:newId(),edit:false,type,category:'',account:store.get('acc')||'',to:'',day:'0',watch:''});
+let S=null,token=null,view='add',rates={},bopen=null,bbusy=false,group='Everyday',month=iso(new Date()).slice(0,7),open=null,busy=false,warned='',only='All',dayOn=0,f={};
+const INDIA=/HDFC|JK Bank|ICICI|India/i,INR_TAG=/(?:^|\s·\s)([\d,]+(?:\.\d+)?) INR at [\d.]+(?: \(Settings rate\))?$/;
+const fresh=(type='Expense')=>{const a=store.get('acc')||'';return{id:newId(),edit:false,type,category:'',account:a,to:'',day:'0',watch:'',cur:INDIA.test(a)?'INR':'SAR'}};
 const keep=t=>store.set('tok',t||null);
 async function call(n,a={}){
   let r;const stop=new AbortController(),w=setTimeout(()=>stop.abort(),45000);
@@ -229,10 +240,20 @@ const spent=(c,m)=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===c&&e
 const num=id=>{const v=$(id).value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
 const amount=()=>num('amount');
 const buying=()=>f.category==='Investment'&&f.account==='IBKR';
-const sar=()=>buying()?Math.round(amount()*S.ibkr.rate*100)/100:amount();
+const inr=()=>f.cur==='INR'&&!buying();
+const rateOf=()=>rates[dateOf()]; // INR per SAR on the entry's date
+const sar=()=>{if(buying())return Math.round(amount()*S.ibkr.rate*100)/100;if(!inr())return amount();const r=rateOf();return r&&r.rate?Math.round(amount()/r.rate*100)/100:0};
 const units=()=>{const v=$('units').value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,8}$/.test(v)&&+v>0?+v:0};
 const dateOf=()=>f.day==='x'?$('date').value:ago(+f.day);
 const on=(a,b)=>`aria-pressed="${a===b}"`;
+async function getRate(){
+  const d=dateOf();if(!inr()||!d||rates[d])return;
+  rates[d]={loading:true};drawSave();
+  try{rates[d]=await call('rate',{date:d})}catch(e){delete rates[d];if(e.locked)return lock(e.message);$('saveerr').textContent=e.message}
+  if(view==='add')drawSave();
+}
+function setCur(c){f.cur=c;getRate()}
+function drawUnit(){const u=$('unit'),ib=buying();u.disabled=ib;u.textContent=ib?'USD':f.cur;u.setAttribute('aria-label',ib?'Currency: US dollars':`Currency: ${f.cur}. Tap to switch to ${f.cur==='SAR'?'INR':'SAR'}`)}
 
 function drawAdd(){
   const c=f.category,t=f.type,m=iso(new Date()).slice(0,7);
@@ -252,7 +273,7 @@ function drawAdd(){
   const acc=[...S.accounts].sort((a,b)=>(uses[b.toLowerCase()]||0)-(uses[a.toLowerCase()]||0));
   if(f.account==='IBKR'&&c!=='Investment')f.account=store.get('acc')||'';
   if(c==='Investment'&&S.ibkr)acc.unshift('IBKR');
-  $('buybox').hidden=!buying();$('unit').textContent=buying()?'USD':'SAR';
+  $('buybox').hidden=!buying();drawUnit();
   $('holds').innerHTML=(S.holdings||[]).map(x=>`<option value="${esc(x)}">`).join('');
   const card=(a,s)=>{const i=a.search(/ (?!NBD)/),h=i<0?a:a.slice(0,i),r=i<0?'':a.slice(i+1);return `<button class="card" data-v="${esc(a)}" ${on(a,s)}><b>${esc(h)}${svg(/card/i.test(a)?CARD:/cash/i.test(a)?CASH:BANK)}</b><span>${esc(r?r[0].toUpperCase()+r.slice(1):a==='IBKR'?money(S.ibkr.cash)+' USD':'In hand')}</span></button>`};
   const L=$('accs').scrollLeft,T=$('tos').scrollLeft;
@@ -274,26 +295,31 @@ function drawAdd(){
   $('again').hidden=!a.length||f.edit||!!c||t!=='Expense';
   $('againlist').innerHTML=a.map(e=>`<button data-v="${esc(e.id)}" aria-label="Log again: ${esc(e.desc.trim())}">${svg('M4 12a8 8 0 1 0 3-6.200M4 4v4h4')}${esc(e.desc.trim().slice(0,26))}</button>`).join('');
   $('past').innerHTML=[...new Set(S.entries.filter(e=>!c||e.category===c).map(e=>e.desc.trim()).filter(Boolean))].slice(0,30).map(d=>`<option value="${esc(d)}">`).join('');
+  getRate();
   drawSave();
 }
 function drawSave(){
   const n=amount(),c=f.category,m=(dateOf()||'').slice(0,7),l=S.living.find(x=>x[0]===c);
   document.querySelector('.amt').classList.toggle('long',$('amount').value.length>7);
-  let h='';
+  const rs=inr(),s=sar(),r=rateOf();
+  let h='',conv='';
+  if(rs&&n)conv=!r||r.loading?'Getting the rupee rate…':`${money(s)} SAR at ${r.rate} INR per SAR${r.fallback?' (Settings rate, the live rate was not available)':r.date===ago(0)?' (today’s rate)':` (rate on ${say(r.date,{day:'numeric',month:'short'})})`}`;
   if($('amount').value&&!n)h='Enter a number above 0, with up to two decimals.';
-  else if(S.full&&l&&m){const old=f.edit&&f.was.category===c&&f.was.date.startsWith(m)?f.was.amount:0,left=l[1]-spent(c,m)+old-n;
+  else if(rs&&n&&!s)h=conv;
+  else if(S.full&&l&&m){const old=f.edit&&f.was.category===c&&f.was.date.startsWith(m)?f.was.amount:0,left=l[1]-spent(c,m)+old-s;
     h=`${c}: ${money(Math.abs(left),0)} ${left>=0?'left':'over budget'} ${n?'after this':'this month'}`}
   const ib=buying(),had=ib&&f.edit&&f.was.account==='IBKR'?f.was.usd:0;
   if(ib&&n)h=`${money(sar())} SAR at your average rate. ${n<=S.ibkr.cash+had?money(S.ibkr.cash+had-n)+' USD left in IBKR.':''}`;
+  if(conv&&h!==conv)h=conv+(h?'. '+h:'');
   $('hint').textContent=h;
   const u=num('usd'),inv=c==='IBKR transfer';
   $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR for each dollar. That is ${money(Math.abs(n-u*3.75))} SAR ${n>=u*3.75?'more':'less'} than at the official 3.75 rate.`:'';
-  const miss=!n?'Enter an amount':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
+  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
-  $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib?' USD':''}, ${SHORT[c]||c}`);
+  $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib?' USD':rs?' INR':''}, ${SHORT[c]||c}`);
   $('cancel').hidden=!f.edit;
 }
-const key=()=>[sar(),f.category,dateOf()].join('|');
+const key=()=>[amount(),f.cur,f.category,dateOf()].join('|');
 
 function drawMonth(){
   const now=iso(new Date()).slice(0,7),tot=S.living.reduce((t,l)=>t+l[1],0),use=S.living.reduce((t,l)=>t+spent(l[0],month),0),left=tot-use;
@@ -330,23 +356,37 @@ function drawList(){
   $('entries').innerHTML=h||`<p class="note" style="margin-top:28px">${q||only!=='All'?'Nothing matches. Clear the search or choose All.':'Nothing logged yet. Add your first entry from the Add tab.'}</p>`;
 }
 function draw(){
-  for(const v of ['add','month','list']){$('v-'+v).hidden=$('h-'+v).hidden=v!==view}
-  for(const b of document.querySelectorAll('nav button')){b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(b.dataset.v==='month')b.hidden=!S.full}
+  if(view==='bal'&&!S.balances)view='add';
+  for(const v of ['add','month','list','bal']){$('v-'+v).hidden=$('h-'+v).hidden=v!==view}
+  for(const b of document.querySelectorAll('nav button')){b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(b.dataset.v==='month')b.hidden=!S.full;if(b.dataset.v==='bal')b.hidden=!S.balances}
   view==='add'?$('app').dataset.dir=DIR[f.type]:delete $('app').dataset.dir;
   document.querySelectorAll('.ros')[1].style.transform=`rotate(${view!=='add'?0:{Expense:20,Income:60,Transfer:100}[f.type]}deg)`;
   $('savebar').hidden=view!=='add';$('toast').style.setProperty('--up',view==='add'?'140px':'74px');
   $('who').textContent=`Logging as ${S.who}`;
-  view==='add'?drawAdd():view==='month'?drawMonth():drawList();
+  view==='add'?drawAdd():view==='month'?drawMonth():view==='bal'?drawBal():drawList();
   tint();
 }
 const tint=()=>{const b=document.querySelector('.band');document.querySelector('meta[name=theme-color]').content={out:'#b3202f',in:'#0b7048',mv:'#1b5fae'}[$('app').hidden?'':$('app').dataset.dir]||'#232936'};
-function go(v){view=v;open=null;dayOn=0;draw();scrollTo(0,0)}
-function reset(type){f=fresh(type);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units'])$(i).value='';$('saveerr').textContent=''}
+function go(v){view=v;open=null;bopen=null;dayOn=0;draw();scrollTo(0,0)}
+function drawBal(){
+  const nw=S.netWorth;
+  $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth on your Net Worth tab</p>`}<p class="hint">Tap an account and type what its app shows now.</p>`;
+  const groups=[...new Set(S.balances.map(b=>b.group))];
+  const val=b=>b.kind==='inr'?`${money(b.fields.reduce((t,x)=>t+x.value,0))} INR`:b.kind==='card'?`${money(b.fields[0].value)}`:money(b.shown);
+  const ico=b=>svg(b.kind==='card'?CARD:/cash/i.test(b.label)?CASH:BANK);
+  $('bals').innerHTML=groups.map(g=>`<h2>${esc(g)}</h2>`+S.balances.filter(b=>b.group===g).map(b=>
+    `<button class="row" data-b="${esc(b.key)}" aria-expanded="${bopen===b.key}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(b.label)}</span><span class="n">${val(b)}</span></span>${b.kind==='card'?`<small>Available. Owed ${money(b.shown)}</small>`:b.kind==='inr'?`<small>${money(b.shown)} SAR</small>`:''}</span></button>`+
+    (bopen===b.key?`<form class="bed" data-k="${esc(b.key)}">${b.fields.map(x=>`<label for="bf-${x.name}">${esc(x.label)}${b.kind==='card'&&x.name==='avail'?' to spend now':''}</label><div class="bu"><input class="fld" id="bf-${x.name}" name="${x.name}" inputmode="decimal" autocomplete="off" value="${x.value}"><span>${x.unit}</span></div>`).join('')}
+      <p class="note">${esc(b.note||'')}</p><p class="err" id="berr" role="alert"></p><button class="go"${bbusy?' disabled':''}>${bbusy?'Saving…':'Save balance'}</button></form>`:'')).join('')).join('');
+}
+function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
   reset(typeOf(e.category));const card=e.category==='Card payment'&&S.accounts.find(a=>e.desc.startsWith('To '+a));
   Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:e.account==='IBKR'?'IBKR':S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:card||'',watch:edit?e.watch:''});
   group=groupOf(e.category);$('amount').value=edit?e.amount:'';
-  $('desc').value=card?e.desc.slice(card.length+5):e.desc.trim();
+  const t=e.desc.trim().match(INR_TAG),rd=t?e.desc.trim().replace(INR_TAG,'').trim():e.desc.trim();
+  $('desc').value=card?rd.slice(card.length+5):rd;
+  setCur(e.account!=='IBKR'&&(t||INDIA.test(f.account))?'INR':'SAR');if(edit&&t)$('amount').value=t[1].replace(/,/g,'');
   $('hold').value=e.holding||'';
   if(edit&&e.account==='IBKR'){$('amount').value=e.usd;$('units').value=e.units}
   if(edit){$('usd').value=e.usd||'';if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
@@ -361,7 +401,8 @@ const pick=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest(
 pick('types',v=>{if(v===f.type)return;f.type=v;f.category='';f.to=f.watch='';draw()});
 pick('groups',v=>{group=v;if(v===KASH)f.category=KASH;else if(f.category===KASH)f.category='';drawAdd()});
 pick('cats',v=>{f.category=f.category===v?'':v;f.watch='';drawAdd()});
-pick('accs',v=>{f.account=v;drawAdd()});
+pick('accs',v=>{const was=INDIA.test(f.account);f.account=v;if(INDIA.test(v)!==was)setCur(INDIA.test(v)?'INR':'SAR');drawAdd()});
+$('unit').addEventListener('click',()=>{if(buying())return;setCur(f.cur==='INR'?'SAR':'INR');drawUnit();drawSave()});
 pick('tos',v=>{f.to=v;drawAdd()});
 pick('againlist',v=>fill(S.entries.find(e=>e.id===v),false));
 $('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(b){f.day=b.dataset.d;drawAdd()}});
@@ -378,12 +419,22 @@ $('save').addEventListener('click',async()=>{
   const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
   if(watch&&!desc)desc=watch;
   if(ib&&!desc)desc='Bought '+$('hold').value.trim();
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,watch,ref:$('wref').value.trim(),usd:ib?amount():c==='IBKR transfer'?num('usd'):0,holding:ib?$('hold').value.trim():'',units:ib?units():0},edit=f.edit,s=SIGN[f.type];
+  const rs=inr(),typed=amount();
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():c==='IBKR transfer'?num('usd'):0,holding:ib?$('hold').value.trim():'',units:ib?units():0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   const ok=await run('save',x);busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
   if(!ib)store.set('acc',f.account);reset();go(edit?'list':'add');
-  toast(`Saved ${s} ${money(n)}, ${c}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
+  toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':money(n)}, ${c}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
+});
+$('bals').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b&&!bbusy){bopen=bopen===b.dataset.b?null:b.dataset.b;drawBal();const i=$('bals').querySelector('.bed input');if(i){i.focus();i.select()}}});
+$('bals').addEventListener('submit',async e=>{
+  e.preventDefault();if(bbusy)return;const fm=e.target,fields={};
+  for(const i of fm.querySelectorAll('input')){const v=i.value.replace(/[,\s]/g,'');if(!/^\d+(\.\d{1,2})?$/.test(v)){$('berr').textContent='Enter a number, 0 or more, with up to two decimals.';i.focus();return}fields[i.name]=v}
+  bbusy=true;drawBal();
+  try{S=await call('balance',{key:fm.dataset.k,fields})}catch(x){bbusy=false;if(x.locked)return lock(x.message);drawBal();$('berr').textContent=x.message;return}
+  bbusy=false;bopen=null;const d=S.done||{};draw();
+  toast(d.message||'Balance updated',async()=>{try{S=await call('undoBalance');draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
 });
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
