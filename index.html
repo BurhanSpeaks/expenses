@@ -128,7 +128,10 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <h2><label for="units">Units</label></h2>
     <input class="fld" id="units" inputmode="decimal" autocomplete="off" placeholder="0">
     <p class="note">Enter the dollars you spent, fees included, at the top. This is added to your Investments tab too.</p></div>
-  <div id="tobox" hidden><h2>Card you paid off</h2><div class="rail" id="tos"></div></div>
+  <div id="tobox" hidden><h2>To</h2><div class="rail" id="tos"></div></div>
+  <div id="rcvbox" hidden><h2><label for="rcv">Rupees received (optional)</label></h2>
+    <input class="fld" id="rcv" inputmode="decimal" autocomplete="off" placeholder="0.00">
+    <p class="note" id="rcvnote"></p></div>
   <h2><label for="desc" id="desch">Note</label></h2>
   <input class="fld" id="desc" list="past" autocomplete="off" maxlength="200"><datalist id="past"></datalist>
   <h2>Date</h2>
@@ -216,12 +219,13 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 const OTHER=['Work expense (claimable)','Lent to friend','Watch purchase','Debt repayment'];
 const MONEYIN=['Salary','Allowance','Bonus','Other income','Watch sale','Work reimbursement','Friend repaid'];
-const typeOf=c=>MONEYIN.includes(c)?'Income':c==='Card payment'||c==='IBKR transfer'?'Transfer':'Expense';
+const TRANSFERS=['Card payment','IBKR transfer','Account transfer'];
+const typeOf=c=>MONEYIN.includes(c)?'Income':TRANSFERS.includes(c)?'Transfer':'Expense';
 const KASH='Money to Kashmir';
 const DIR={Expense:'out',Income:'in',Transfer:'mv'},SIGN={Expense:'−',Income:'+',Transfer:'⇄'};
-const NOTES={'Money to Kashmir':'Money sent to your account in Kashmir. It counts as spent when you send it, and nothing is tracked after that.','Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Investment':'Counts when you buy. To use dollars already in IBKR, choose IBKR under Paid with.','IBKR transfer':'Moves money to your IBKR account. It counts as invested only when you buy something with it.','Card payment':'A transfer is not counted as spending, because the purchases already were.'};
+const NOTES={'Account transfer':'Moves money between your own accounts. Not counted as spending.','Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Investment':'Counts when you buy. To use dollars already in IBKR, choose IBKR under Paid with.','IBKR transfer':'Moves money to your IBKR account. It counts as invested only when you buy something with it.','Card payment':'A transfer is not counted as spending, because the purchases already were.'};
 const GIFT='M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9C8 9 7 4 9.500 4S12 7 12 9c0-2 0-5 2.500-5S16 9 12 9',PALS='M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 6M18 15c2 .8 3.500 2.500 3.500 5',WATCH='M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM9 7.500L10 3h4l1 4.500M9 16.500L10 21h4l1-4.500M12 10v2l1.500 1',CASE='M3 8h18v12H3zM9 8V5h6v3M3 13h18',CARD='M3 6h18v12H3zM3 10h18',BANK='M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18',CASH='M3 7h18v10H3zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 12h.01M18 12h.01';
-const ICON={'Money to Kashmir':'M21 3L10 14M21 3l-7 18-4-7-7-4z','Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
+const ICON={'Money to Kashmir':'M21 3L10 14M21 3l-7 18-4-7-7-4z','Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'Account transfer':'M4 8h14l-3-3M20 16H6l3 3','IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
 const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const icon=c=>ICON[c]?svg(ICON[c]):esc(c.slice(0,1));
 const SHORT={'Work expense (claimable)':'Work expense'};
@@ -231,7 +235,7 @@ for(const s of document.querySelectorAll('.ros')){let d='';for(let k=0;k<22;k++)
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);s.append(p)}
 
 let S=null,token=null,view='add',rates={},bopen=null,bedit=null,bbusy=false,group='Everyday',month=iso(new Date()).slice(0,7),open=null,busy=false,warned='',only='All',dayOn=0,f={};
-const INDIA=/HDFC|JK Bank|ICICI|India/i,INR_TAG=/(?:^|\s·\s)([\d,]+(?:\.\d+)?) INR at [\d.]+(?: \(Settings rate\))?$/;
+const INDIA=/HDFC|JK Bank|ICICI|India/i,INR_TAG=/(?:^|\s·\s)([\d,]+(?:\.\d+)?) INR (received )?at [\d.]+(?: \(Settings rate\))?$/;
 const clean=d=>d.trim().replace(INR_TAG,'').trim();
 const inrOf=e=>e.inr||(()=>{const m=e.desc.trim().match(INR_TAG);return m?+m[1].replace(/,/g,''):0})();
 const balOf=a=>(S.balances||[]).find(b=>b.account&&b.account.toLowerCase()===String(a).toLowerCase());
@@ -256,6 +260,7 @@ const buying=()=>f.category==='Investment'&&f.account==='IBKR';
 const inr=()=>f.cur==='INR'&&!buying();
 const rateOf=()=>rates[dateOf()]; // INR per SAR on the entry's date
 const sar=()=>{if(buying())return Math.round(amount()*S.ibkr.rate*100)/100;if(!inr())return amount();const r=rateOf();return r&&r.rate?Math.round(amount()/r.rate*100)/100:0};
+const rcvOn=()=>f.type==='Transfer'&&!!f.to&&INDIA.test(f.to)&&!inr();
 const units=()=>{const v=$('units').value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,8}$/.test(v)&&+v>0?+v:0};
 const dateOf=()=>f.day==='x'?$('date').value:ago(+f.day);
 const on=(a,b)=>`aria-pressed="${a===b}"`;
@@ -269,19 +274,21 @@ function setCur(c){f.cur=c;getRate()}
 function drawUnit(){const u=$('unit'),ib=buying();u.disabled=ib;u.textContent=ib?'USD':f.cur;u.setAttribute('aria-label',ib?'Currency: US dollars':`Currency: ${f.cur}. Tap to switch to ${f.cur==='SAR'?'INR':'SAR'}`)}
 
 function drawAdd(){
-  const c=f.category,t=f.type,m=iso(new Date()).slice(0,7);
+  const t=f.type,m=iso(new Date()).slice(0,7);
+  if(t==='Transfer'){if(f.to===f.account)f.to='';const k=!f.to?'':f.to==='IBKR'?'IBKR transfer':/card/i.test(f.to)?'Card payment':'Account transfer';f.category=S.categories.includes(k)?k:''}
+  const c=f.category;
   for(const b of $('types').children)b.setAttribute('aria-pressed',b.dataset.v===t);
   $('sign').textContent=SIGN[t];
   $('groups').hidden=t!=='Expense';
-  $('groups').innerHTML=['Everyday',...(S.full&&S.categories.includes(KASH)?[KASH]:[]),'Bills and trips','Claims and watches'].map(g=>`<button data-v="${g}" ${on(g,group)}>${g}</button>`).join('');
+  $('groups').innerHTML=['Everyday',...(f.category===KASH?[KASH]:[]),'Bills and trips','Claims and watches'].map(g=>`<button data-v="${g}" ${on(g,group)}>${g}</button>`).join('');
   const l=S.categories.filter(x=>typeOf(x)===t&&(t!=='Expense'||groupOf(x)===group));
   if(t==='Expense'&&group==='Everyday'){const o=S.living.map(x=>x[0]);l.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
-  $('cats').style.marginTop=t==='Expense'?'':'24px';$('cats').hidden=t==='Expense'&&group===KASH;
+  $('cats').style.marginTop=t==='Expense'?'':'24px';$('cats').hidden=t==='Transfer'||t==='Expense'&&group===KASH;
   $('cats').innerHTML=l.map(x=>{const b=S.full&&t==='Expense'&&S.living.find(y=>y[0]===x),u=b&&b[1]?spent(x,m)/b[1]:0;
     const ring=b?`<svg class="r" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" stroke="var(--line)"/>${u?`<circle cx="30" cy="30" r="28" stroke="var(--${u>1?'out':'bar'})" pathLength="100" stroke-dasharray="${Math.min(100,u*100)} 100"/>`:''}</svg>`:'';
     return `<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(SHORT[x]||x)}</button>`}).join('');
   $('catnote').hidden=!NOTES[c];$('catnote').textContent=NOTES[c]||'';
-  $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'Paid from':'Paid with';
+  $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'From':'Paid with';
   const uses={};S.entries.forEach(e=>{const k=e.account.toLowerCase();uses[k]=(uses[k]||0)+1});
   const acc=[...S.accounts].sort((a,b)=>(uses[b.toLowerCase()]||0)-(uses[a.toLowerCase()]||0));
   if(f.account==='IBKR'&&c!=='Investment')f.account=store.get('acc')||'';
@@ -291,8 +298,9 @@ function drawAdd(){
   const card=(a,s)=>{const i=a.search(/ (?!NBD)/),h=i<0?a:a.slice(0,i),r=i<0?'':a.slice(i+1);return `<button class="card" data-v="${esc(a)}" ${on(a,s)}><b>${esc(h)}${svg(/card/i.test(a)?CARD:/cash/i.test(a)?CASH:BANK)}</b><span>${esc(r?r[0].toUpperCase()+r.slice(1):a==='IBKR'?money(S.ibkr.cash)+' USD':'In hand')}</span>${balOf(a)?`<small>${esc(nowTxt(balOf(a),0))}</small>`:''}</button>`};
   const L=$('accs').scrollLeft,T=$('tos').scrollLeft;
   $('accs').innerHTML=acc.map(a=>card(a,f.account)).join('');
-  $('tobox').hidden=c!=='Card payment';
-  $('tos').innerHTML=acc.filter(a=>/card/i.test(a)).map(a=>card(a,f.to)).join('');
+  $('tobox').hidden=t!=='Transfer';
+  $('tos').innerHTML=t!=='Transfer'?'':[...(S.ibkr?['IBKR']:[]),...acc.filter(a=>a!==f.account)].map(a=>card(a,f.to)).join('');
+  $('rcvbox').hidden=!rcvOn();
   $('accs').scrollLeft=L;$('tos').scrollLeft=T;
   const w=c==='Watch sale'||c==='Watch purchase';$('watchbox').hidden=!w;
   if(w){const sale=c==='Watch sale';$('watchh').textContent=sale?'Which watch did you sell?':'What did you buy?';
@@ -326,8 +334,9 @@ function drawSave(){
   if(conv&&h!==conv)h=conv+(h?'. '+h:'');
   $('hint').textContent=h;
   const u=num('usd'),inv=c==='IBKR transfer';
+  const g=num('rcv');$('rcvnote').textContent=rcvOn()?(g&&n?`${money(g/n,4)} INR per SAR, saved with the entry.`:`Adds what ${f.to} got. Leave it empty to use the Settings rate.`):'';
   $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR for each dollar. That is ${money(Math.abs(n-u*3.75))} SAR ${n>=u*3.75?'more':'less'} than at the official 3.75 rate.`:'';
-  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':c==='Card payment'&&!f.to?'Choose the card you paid off':c==='Card payment'&&f.to===f.account?'Choose two different accounts':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
+  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':/friend/i.test(c)&&!$('desc').value.trim()?'Enter your friend’s name':!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
   $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib?' USD':rs?' INR':''}, ${SHORT[c]||c}`);
   $('cancel').hidden=!f.edit;
@@ -363,7 +372,7 @@ function drawList(){
   let last='',h='';
   for(const e of es.slice(0,150)){const k=DIR[e.type]||'out',n=clean(e.desc),ri=inrOf(e);
     if(e.date!==last){last=e.date;const t=sum(es.filter(x=>x.date===last&&x.type==='Expense'));h+=`<p class="day ln"><span>${last===ago(0)?'Today':last===ago(1)?'Yesterday':say(last,{weekday:'long',day:'numeric',month:'short',year:last.slice(0,4)===now.slice(0,4)?undefined:'numeric'})}</span><span class="n">${t?'−'+money(t):''}</span></p>`}
-    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||e.category)}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?SHORT[e.category]||e.category:'',ri?money(ri)+' INR':'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/e.usd,4)}`:'',e.units?`${e.units} units`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
+    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||e.category)}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?SHORT[e.category]||e.category:'',ri?money(ri)+(/ INR received at /.test(e.desc)?' INR received':' INR'):'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/e.usd,4)}`:'',e.units?`${e.units} units`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
     if(open===e.id)h+=`<div class="acts"><button data-a="again">Log again</button>${e.own?'<button data-a="edit">Edit</button><button class="out" data-a="del">Delete</button>':'<span class="note">Logged in the form or Daily Log. Change it in the sheet.</span>'}</div>`;
   }
   $('entries').innerHTML=h||`<p class="note" style="margin-top:28px">${q||only!=='All'?'Nothing matches. Clear the search or choose All.':'Nothing logged yet. Add your first entry from the Add tab.'}</p>`;
@@ -390,7 +399,8 @@ function checked(b){
   return days>14?`<span class="warn">${t}</span>`:t;
 }
 // Entries for one account, newest first: paid with it, or a card payment into it.
-const txOf=a=>S.entries.filter(e=>e.account.toLowerCase()===a.toLowerCase()||(e.category==='Card payment'&&e.desc.startsWith('To '+a)));
+const toOf=e=>e.type==='Transfer'&&[...S.accounts].sort((a,b)=>b.length-a.length).find(a=>e.desc===('To '+a)||e.desc.startsWith('To '+a+':')||e.desc.startsWith('To '+a+' ·'))||'';
+const txOf=a=>S.entries.filter(e=>e.account.toLowerCase()===a.toLowerCase()||toOf(e)===a);
 function txList(b){
   const es=txOf(b.account),r=RUPEE(b),since=b.since||0,sd=since?iso(new Date(since)):'';
   if(!es.length)return '<p class="note">No entries for this account yet. New ones will show here and move the balance.</p>';
@@ -402,7 +412,7 @@ function txList(b){
     if(!after&&!line){line=true;h+=`<p class="chk">Balance set ${short(sd)}, ${new Date(since).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Entries above this line moved it.</p>`}
     const into=e.account.toLowerCase()!==b.account.toLowerCase(),plus=into||e.type==='Income';
     const amt=r?(inrOf(e)||e.amount*(S.rate||0)):e.amount,u=r?' INR':'';
-    h+=`<div class="tx"><span><span style="font-weight:600">${esc(clean(e.desc)||e.category)}</span><small>${esc([e.date===ago(0)?'Today':e.date===ago(1)?'Yesterday':short(e.date),into?'Card payment from '+e.account:e.category].join(', '))}</small></span><span class="n ${plus?'in':'out'}">${plus?'+':'−'}${money(amt)}${u}</span></div>`;
+    h+=`<div class="tx"><span><span style="font-weight:600">${esc(clean(e.desc)||e.category)}</span><small>${esc([e.date===ago(0)?'Today':e.date===ago(1)?'Yesterday':short(e.date),into?(e.category==='Card payment'?'Card payment from ':'Transfer from ')+e.account:e.category].join(', '))}</small></span><span class="n ${plus?'in':'out'}">${plus?'+':'−'}${money(amt)}${u}</span></div>`;
   }
   if(!line&&since)h+=`<p class="chk">Balance set ${short(sd)}. Everything above moved it.</p>`;
   if(since&&!es.some(isAfter))h=`<p class="note">Nothing logged since the balance was set.</p>`+h;
@@ -427,14 +437,15 @@ function drawBal(){
     return `<button class="row" data-b="${esc(b.key)}" aria-expanded="${o}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(b.label)}</span><span class="n">${val(b)}</span></span>${line?`<small>${line}</small>`:''}</span></button>`+
     (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button></div>`}${b.account?txList(b):'<p class="note">Not linked to an account in the app, so entries don’t move it.</p>'}</div>`:'');}).join('')}).join('');
 }
-function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units'])$(i).value='';$('saveerr').textContent=''}
+function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
-  reset(typeOf(e.category));const card=e.category==='Card payment'&&S.accounts.find(a=>e.desc.startsWith('To '+a));
-  Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:e.account==='IBKR'?'IBKR':S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:card||'',watch:edit?e.watch:''});
+  reset(typeOf(e.category));const card=e.category!=='IBKR transfer'&&toOf(e);
+  Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:e.account==='IBKR'?'IBKR':S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:e.category==='IBKR transfer'?'IBKR':card||'',watch:edit?e.watch:''});
   group=groupOf(e.category);$('amount').value=edit?e.amount:'';
   const t=e.desc.trim().match(INR_TAG),rd=t?e.desc.trim().replace(INR_TAG,'').trim():e.desc.trim();
   $('desc').value=card?rd.slice(card.length+5):rd;
-  setCur(e.account!=='IBKR'&&(t||INDIA.test(f.account))?'INR':'SAR');if(edit&&t)$('amount').value=t[1].replace(/,/g,'');
+  const got=t&&t[2];if(got&&edit)$('rcv').value=t[1].replace(/,/g,'');
+  setCur(e.account!=='IBKR'&&((t&&!got)||INDIA.test(f.account))?'INR':'SAR');if(edit&&t&&!got)$('amount').value=t[1].replace(/,/g,'');
   $('hold').value=e.holding||'';
   if(edit&&e.account==='IBKR'){$('amount').value=e.usd;$('units').value=e.units}
   if(edit){$('usd').value=e.usd||'';if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
@@ -456,23 +467,23 @@ pick('againlist',v=>fill(S.entries.find(e=>e.id===v),false));
 $('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(b){f.day=b.dataset.d;drawAdd()}});
 $('date').addEventListener('change',()=>{f.day='x';drawAdd()});
 $('watchsel').addEventListener('change',e=>{f.watch=e.target.value;drawSave()});
-for(const i of ['amount','desc','wname','usd','hold','units'])$(i).addEventListener('input',drawSave);
+for(const i of ['amount','desc','wname','usd','hold','units','rcv'])$(i).addEventListener('input',drawSave);
 $('cancel').addEventListener('click',()=>{reset();go('list')});
 $('save').addEventListener('click',async()=>{
   const c=f.category,n=sar(),d=dateOf(),ib=buying();
   if(!f.edit&&warned!==key()){const dup=S.entries.find(e=>e.amount===n&&e.category===c&&e.date===d);
     if(dup){warned=key();$('saveerr').textContent=`${dup.by==='Daily Log'?'The Daily Log':dup.by} already has ${money(n)} under ${c} for that day. Save it anyway?`;drawSave();$('saveerr').scrollIntoView({block:'center'});return}}
   let desc=$('desc').value.trim();
-  if(c==='Card payment')desc='To '+f.to+(desc?': '+desc:'');
+  if(f.type==='Transfer'&&c!=='IBKR transfer')desc='To '+f.to+(desc?': '+desc:'');
   const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
   if(watch&&!desc)desc=watch;
   if(ib&&!desc)desc='Bought '+$('hold').value.trim();
   const rs=inr(),typed=amount();
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():c==='IBKR transfer'?num('usd'):0,holding:ib?$('hold').value.trim():'',units:ib?units():0},edit=f.edit,s=SIGN[f.type];
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():c==='IBKR transfer'?num('usd'):0,holding:ib?$('hold').value.trim():'',units:ib?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   const ok=await run('save',x);busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
-  const nb=balOf(c==='Card payment'?f.to:f.account),after=nb?`. ${nb.label} now ${nowTxt(nb)}`:'';
+  const nb=balOf(f.account),tb=f.type==='Transfer'&&balOf(f.to),after=[nb,tb].filter(Boolean).map(b=>`. ${b.label} now ${nowTxt(b)}`).join('');
   if(!ib)store.set('acc',f.account);reset();go(edit?'list':'add');
   toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':money(n)}, ${c}${after}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
 });
