@@ -473,8 +473,8 @@ function drawBills(){
     const when=r.done||r.plan?'':late?` <span class="warn">Was due ${due}</span>`:due?`. Due ${due}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' '+dayPick(b):'';
     return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.done||month>now?'':`<button data-pay="${i}">${r.inflow?'Got it':r.card?'Pay':'Mark paid'}</button>`}</div>`});
-  const open=billList.filter(r=>!r.done&&!r.inflow),left=open.reduce((t,r)=>t+(r.unit==='INR'?(r.amount-(r.card?0:r.paid))/(S.rate||1):r.amount-(r.card?0:r.paid)),0);
-  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${billList.filter(r=>r.done).length} of ${billList.length} done</span></h2>${open.length?`<p class="note" style="margin:-6px 0 8px">About ${money(left,0)} SAR still to pay. Mark paid fills in the entry for you to check and save.</p>`:''}${rows.join('')}`;
+  const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
+  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${billList.filter(r=>r.done).length} of ${billList.length} done</span></h2>${open.length?`<p class="note" style="margin:-6px 0 8px">${left>=1?`About ${money(left,0)} SAR of bills still to pay, not counting cards. `:''}Mark paid fills in the entry for you to check and save.</p>`:''}${rows.join('')}`;
 }
 function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
