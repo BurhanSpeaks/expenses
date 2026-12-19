@@ -172,7 +172,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .bill .ic{width:44px;height:44px;font-size:17px;flex:none}.bill .ic svg{width:21px;height:21px}.bill>span:nth-child(2){flex:1}
 .bill small{display:block;color:var(--soft);font-size:14px}.bill .n{font-size:15.5px}
 .bill>button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--fill);font-weight:600;font-size:15px}
-.bill.done{opacity:.62}.bill.done .ic{background:color-mix(in srgb,var(--in) 15%,var(--bg));color:var(--in)}
+.bill .tap{cursor:pointer}.bill>button:disabled{opacity:.6}.bill.done{opacity:.62}.bill.done .ic{background:color-mix(in srgb,var(--in) 15%,var(--bg));color:var(--in)}
 select.dd{border:0;background:none;color:var(--d);font:inherit;font-size:14px;font-weight:600;padding:0;margin-left:4px;text-decoration:underline}
 .pal{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}.pal small{display:block;color:var(--soft);font-size:14px}
 </style>
@@ -476,7 +476,7 @@ function drawBills(){
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):'Not paid';
     const when=r.done||r.plan?'':late?` · <span class="warn">was due ${due}</span>`:due?` · due ${due}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
-    return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.done||month>now?'':`<button data-pay="${i}">${r.inflow?'Got it':r.card?'Pay':'Mark paid'}</button>`}</div>`});
+    return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.done||month>now?'':`<button data-quick="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
   const nd=billList.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].done),done=rows.filter((_,i)=>billList[i].done);
   return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+billList.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`;
@@ -493,6 +493,27 @@ function payBill(r){
   group=groupOf(f.category||'');
   if(month!==iso(new Date()).slice(0,7)){const[y,m]=month.split('-').map(Number);f.day='x';$('date').value=month+'-'+String(Math.min(b.day||31,new Date(y,m,0).getDate())).padStart(2,'0')}
   go('add');$('amount').focus();
+}
+// Mark paid: one tap logs the bill in full from its usual account (Bills tab, Paid with). Undo removes it.
+// Tapping the row opens the same entry in the form, to change the amount or account first.
+let qbusy=false;
+async function quickPay(r,btn){
+  if(qbusy)return;
+  const b=r.b||{},acc=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'',rup=r.unit==='INR';
+  const to=r.card?acc(b.to):'',cat=r.card?'Card payment':r.plan?r.cat:b.category;
+  let from=acc(b.account);
+  if(!from){const s=acc(store.get('acc'));if(s&&INDIA.test(s)===rup&&s!==to)from=s}
+  const amt=Math.round(Math.max(0,r.amount-(r.card?0:r.paid))*100)/100;
+  if(!from||!cat||!S.categories.includes(cat)||amt<=0||(r.card&&(!to||to===from)))return payBill(r);
+  const now=iso(new Date()).slice(0,7),[y,m]=month.split('-').map(Number);
+  const date=month===now?iso(new Date()):month+'-'+String(Math.min(b.day||31,new Date(y,m,0).getDate())).padStart(2,'0');
+  const desc=r.card?'To '+to:r.plan?r.name:b.match&&!b.name.toLowerCase().includes(b.match.toLowerCase())?b.match+', '+b.name:b.name;
+  const x={id:newId(),date,category:cat,account:from,desc,amount:rup?0:amt,currency:rup?'INR':'SAR',inr:rup?amt:0,watch:'',ref:'',usd:0,holding:'',units:0,received:0};
+  qbusy=true;btn.disabled=true;btn.textContent='Saving…';
+  try{setState(await call('save',x))}catch(e){qbusy=false;if(e.locked)return lock(e.message);draw();toast(e.message);return}
+  qbusy=false;draw();
+  const tb=r.card&&balOf(to),after=tb?`. ${KSH(tb.label)} now ${nowTxt(tb)}`:'';
+  toast(`${KSH(r.name)} marked paid: ${money(amt)}${rup?' INR':''} from ${KSH(from)}${after}`,async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
 }
 function drawList(){
   const q=$('q').value.trim().toLowerCase(),now=iso(new Date()).slice(0,7),cur=S.entries.filter(e=>e.date.startsWith(now));
@@ -647,7 +668,7 @@ $('bals').addEventListener('submit',async e=>{
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
-$('v-month').addEventListener('click',e=>{const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+$('v-month').addEventListener('click',e=>{const q=e.target.closest('[data-quick]');if(q)return quickPay(billList[+q.dataset.quick],q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
