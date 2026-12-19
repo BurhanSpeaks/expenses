@@ -454,36 +454,57 @@ const ord=d=>d+(d%10===1&&d!==11?'st':d%10===2&&d!==12?'nd':d%10===3&&d!==13?'rd
 const dueOf=b=>{if(!b||!b.day)return '';const t=new Date(),last=y=>new Date(t.getFullYear(),t.getMonth()+y+1,0).getDate();let k=t.getDate()>Math.min(b.day,last(0))?1:0;return iso(new Date(t.getFullYear(),t.getMonth()+k,Math.min(b.day,last(k))))};
 const cardBill=a=>(S.bills||[]).find(b=>b.category==='Card payment'&&b.to.toLowerCase()===String(a).toLowerCase());
 const dayPick=b=>`<select class="dd" data-bd="${b.row}" aria-label="Due day for ${esc(b.name)}"><option value="">${b.day?'Clear':'Set due day'}</option>${Array.from({length:31},(_,i)=>`<option value="${i+1}"${b.day===i+1?' selected':''}>${ord(i+1)}</option>`).join('')}</select>`;
+// A bill with a due day is paid per statement: a payment, or Mark paid, made after the last due date and on or before
+// the next one counts for that next due date. Once it's covered, the row shows the due date after it.
+const dueIn=(b,y,m)=>iso(new Date(y,m,Math.min(b.day,new Date(y,m+1,0).getDate())));
+function cycles(b){
+  const t=new Date(),y=t.getFullYear(),m=t.getMonth(),k=dueIn(b,y,m)>=iso(t)?0:1;
+  const d=i=>{const x=new Date(y,m+k+i,1);return dueIn(b,x.getFullYear(),x.getMonth())};
+  return {prev2:d(-2),prev:d(-1),next:d(0),after:d(1)};
+}
+const dd=d=>`${ord(+d.slice(8))} ${say(d,{month:'short'})}`;
 function drawBills(){
   billList=[];if(!S.full||!S.bills)return '';
-  const now=iso(new Date()).slice(0,7),cur=month===now,es=S.entries.filter(e=>e.date.startsWith(month)),[y,m]=month.split('-').map(Number),today=new Date().getDate();
+  const now=iso(new Date()).slice(0,7),cur=month===now,es=S.entries.filter(e=>e.date.startsWith(month));
   const inr=(e,u)=>u==='INR'?(inrOf(e)||e.amount*(S.rate||0)):e.amount;
+  const marks=mm=>(S.marks||{})[mm]||[],win=(l,a,z)=>l.filter(e=>e.date>a&&e.date<=z);
   for(const b of S.bills){
+    const key='b:'+b.name,cy=cur&&b.day?cycles(b):null;
     if(b.category==='Card payment'){
       const cb=balOf(b.to);if(!cb)continue;
-      const u=RUPEE(cb)?'INR':'SAR',owed=Math.max(0,cb.kind==='inrcard'?cb.fields[0].value:cb.shown),hit=es.filter(e=>e.category==='Card payment'&&toOf(e).toLowerCase()===b.to.toLowerCase());
-      const pd=hit.reduce((t,e)=>t+inr(e,u),0);
-      if(!(cur&&owed>=1)&&!pd)continue;
-      billList.push({b,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,done:cur?owed<1||pd>0&&pd>=(owed+pd)*.97:true,last:hit[0]&&hit[0].date});
+      const u=RUPEE(cb)?'INR':'SAR',owed=Math.max(0,cb.kind==='inrcard'?cb.fields[0].value:cb.shown);
+      const all=S.entries.filter(e=>e.category==='Card payment'&&toOf(e).toLowerCase()===b.to.toLowerCase()),hit=cy?win(all,cy.prev,cy.next):all.filter(e=>e.date.startsWith(month));
+      const pd=hit.reduce((t,e)=>t+inr(e,u),0),mm=cy?cy.next.slice(0,7):month,marked=marks(mm).includes(key);
+      if(!(cur&&owed>=1)&&!pd&&!marked)continue;
+      const auto=cur?owed<1||pd>0&&pd>=(owed+pd)*.97:true;
+      billList.push({b,key,mm,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,auto,marked:!auto&&marked,last:hit[0]&&hit[0].date,due:cy&&cy.next,next:cy&&cy.after});
     }else if(b.amount){
-      const hit=es.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||e.desc.toLowerCase().includes(b.match.toLowerCase())));
-      const pd=hit.reduce((t,e)=>t+inr(e,b.currency),0);
-      billList.push({b,name:b.name,cat:b.category,unit:b.currency,amount:b.amount,paid:pd,done:pd>=b.amount*.97,last:hit[0]&&hit[0].date});
+      const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||e.desc.toLowerCase().includes(b.match.toLowerCase())));
+      const sum=l=>l.reduce((t,e)=>t+inr(e,b.currency),0),ok=l=>sum(l)>=b.amount*.97;
+      let r;
+      if(cy){
+        const up=win(all,cy.prev,cy.next),pv=win(all,cy.prev2,cy.prev);
+        const nm=cy.next.slice(0,7),pm=cy.prev.slice(0,7);
+        if(ok(up)||marks(nm).includes(key))r={hit:up,auto:ok(up),mm:nm,due:cy.next,next:cy.after};
+        else if(cy.prev.startsWith(month)&&(ok(pv)||marks(pm).includes(key)))r={hit:pv,auto:ok(pv),mm:pm,due:cy.prev,next:cy.next};
+        else r={hit:up,auto:false,mm:nm,due:cy.next,next:cy.after};
+        r.marked=!r.auto&&marks(r.mm).includes(key);
+      }else{const hit=all.filter(e=>e.date.startsWith(month)),[y,m]=month.split('-').map(Number);r={hit,auto:ok(hit),mm:month,due:b.day?dueIn(b,y,m-1):''};r.marked=!r.auto&&marks(month).includes(key)}
+      billList.push({b,key,mm:r.mm,name:b.name,cat:b.category,unit:b.currency,amount:b.amount,paid:sum(r.hit),auto:r.auto,marked:r.marked,last:r.hit[0]&&r.hit[0].date,due:r.due,next:r.next});
     }
   }
   for(const p of S.planned||[])if(p.month===month&&!/monthly support/i.test(p.name)){
-    const got=es.some(e=>e.desc.toLowerCase().includes(p.name.toLowerCase()));
-    billList.push({plan:p,name:p.name,cat:guess(p.name),unit:'SAR',amount:Math.abs(p.amount),paid:got?Math.abs(p.amount):0,done:got,inflow:p.amount>0});
+    const got=es.some(e=>e.desc.toLowerCase().includes(p.name.toLowerCase())),key='p:'+p.name;
+    billList.push({plan:p,key,mm:month,name:p.name,cat:guess(p.name),unit:'SAR',amount:Math.abs(p.amount),paid:got?Math.abs(p.amount):0,auto:got,marked:!got&&marks(month).includes(key),inflow:p.amount>0});
   }
   if(!billList.length)return '';
-  const marks=(S.marks||{})[month]||[];
-  for(const r of billList){r.key=r.plan?'p:'+r.name:'b:'+r.b.name;r.auto=r.done;r.marked=!r.done&&marks.includes(r.key);if(r.marked)r.done=true}
+  for(const r of billList)r.done=r.auto||r.marked;
   const rows=billList.map((r,i)=>{
-    const b=r.b||{},due=b.day?`${ord(b.day)} ${say(month,{month:'short'})}`:'',late=cur&&b.day&&today>b.day&&!r.done;
+    const b=r.b||{},late=cur&&r.due&&!r.done&&r.due<iso(new Date());
     const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
-      :r.card?(r.paid?`Paid ${money(r.paid,0)} this month`:'Owed')
+      :r.card?(r.paid?`Paid ${money(r.paid,0)} so far`:'Owed')
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):'Not paid';
-    const when=r.plan?'':late?` · <span class="warn">was due ${due}</span>`:due?` · due ${due}`:'';
+    const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
     return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
@@ -507,7 +528,7 @@ function payBill(r){
 let mbusy=false;
 async function markBill(r,paid,btn){
   if(mbusy)return;mbusy=true;if(btn){btn.disabled=true;btn.textContent='Saving…'}
-  try{setState(await call('markBill',{key:r.key,month,paid}))}catch(e){mbusy=false;if(e.locked)return lock(e.message);draw();toast(e.message);return}
+  try{setState(await call('markBill',{key:r.key,month:r.mm||month,paid}))}catch(e){mbusy=false;if(e.locked)return lock(e.message);draw();toast(e.message);return}
   mbusy=false;draw();
   toast(`${KSH(r.name)} ${paid?(r.inflow?'marked received':'marked paid'):'marked not paid'}`,paid?()=>markBill(r,false):null);
 }
