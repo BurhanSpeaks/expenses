@@ -282,7 +282,9 @@ const clean=d=>d.trim().replace(INR_TAG,'').trim();
 const inrOf=e=>e.inr||(()=>{const m=e.desc.trim().match(INR_TAG);return m?+m[1].replace(/,/g,''):0})();
 const balOf=a=>(S.balances||[]).find(b=>b.account&&b.account.toLowerCase()===String(a).toLowerCase());
 const RUPEE=b=>b.kind==='inr'||b.kind==='inrcard';
-const KSH=s=>String(s).replace(/\bIndia\b/g,'Kashmir');
+const KSH=s=>String(s).replace(/\bIndia\b/g,'Kashmir').replace(/\b[Mm]other\b/g,'Ami');
+// A bill's "note has" word matches the note; Mother and Ami are the same person.
+const hasWord=(d,w)=>{d=d.toLowerCase();w=w.toLowerCase();return /^(mother|ami)$/.test(w)?/\b(mother|ami)\b/.test(d):d.includes(w)};
 // Accounts used in the last 60 days first (three times the weight when used for this category), Kashmir accounts together.
 function sortAcc(c,rupees){
   const since=ago(60),uses={};
@@ -439,7 +441,7 @@ function drawMonth(){
    <div class="days">${per.map((v,i)=>`<button data-d="${i+1}" ${on(i+1,d)} aria-label="${i+1}: ${money(v)}"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i></button>`).join('')}</div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span>29</span></div>`:'';
   const row=([c,b],p)=>{const s=spent(c,month),l=es.filter(e=>e.category===c&&e.type==='Expense');
     return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span class="ic">${icon(c)}</span><span><span class="ln"><span>${esc(CN(c))}</span><span><span class="n">${money(s,0)}</span> <span style="color:var(--soft)">of ${money(b,0)}</span></span></span>${bar(s,b,p)}${s>b?`<small class="out">${money(s-b,0)} over</small>`:''}</span></button>`+
-     (open===c?`<div class="sub">${l.map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(e.desc.trim()||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing this month</span>'}</div>`:'')};
+     (open===c?`<div class="sub">${l.map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(KSH(e.desc.trim())||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing this month</span>'}</div>`:'')};
   $('bars').innerHTML=`<div class="grp">${S.living.map(l=>row(l,pace)).join('')}</div>`;
   const fx=S.fixed.filter(l=>l[1]||spent(l[0],month));
   $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2><div class="grp">'+fx.map(l=>row(l,null)).join('')+'</div>':'';
@@ -484,7 +486,7 @@ function drawBills(){
       const auto=cur?owed<1||pd>0&&pd>=(owed+pd)*.97:true;
       billList.push({b,key,mm,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,auto,marked:!auto&&marked,last:hit[0]&&hit[0].date,due:cy&&cy.next,next:cy&&cy.after});
     }else if(b.amount){
-      const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||e.desc.toLowerCase().includes(b.match.toLowerCase())));
+      const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||hasWord(e.desc,b.match)));
       const sum=l=>l.reduce((t,e)=>t+inr(e,b.currency),0),ok=l=>sum(l)>=b.amount*.97;
       let r;
       if(cy){
@@ -495,12 +497,12 @@ function drawBills(){
         else r={hit:up,auto:false,mm:nm,due:cy.next,next:cy.after};
         r.marked=!r.auto&&marks(r.mm).includes(key);
       }else{const hit=all.filter(e=>e.date.startsWith(month)),[y,m]=month.split('-').map(Number);r={hit,auto:ok(hit),mm:month,due:b.day?dueIn(b,y,m-1):''};r.marked=!r.auto&&marks(month).includes(key)}
-      billList.push({b,key,mm:r.mm,name:b.name,cat:b.category,unit:b.currency,amount:b.amount,paid:sum(r.hit),auto:r.auto,marked:r.marked,last:r.hit[0]&&r.hit[0].date,due:r.due,next:r.next});
+      billList.push({b,key,mm:r.mm,name:KSH(b.name),cat:b.category,unit:b.currency,amount:b.amount,paid:sum(r.hit),auto:r.auto,marked:r.marked,last:r.hit[0]&&r.hit[0].date,due:r.due,next:r.next});
     }
   }
   for(const p of S.planned||[])if(p.month===month&&!/monthly support/i.test(p.name)){
     const got=es.some(e=>e.desc.toLowerCase().includes(p.name.toLowerCase())),key='p:'+p.name;
-    billList.push({plan:p,key,mm:month,name:p.name,cat:guess(p.name),unit:'SAR',amount:Math.abs(p.amount),paid:got?Math.abs(p.amount):0,auto:got,marked:!got&&marks(month).includes(key),inflow:p.amount>0});
+    billList.push({plan:p,key,mm:month,name:KSH(p.name),cat:guess(p.name),unit:'SAR',amount:Math.abs(p.amount),paid:got?Math.abs(p.amount):0,auto:got,marked:!got&&marks(month).includes(key),inflow:p.amount>0});
   }
   if(!billList.length)return '';
   for(const r of billList)r.done=r.auto||r.marked;
@@ -511,10 +513,13 @@ function drawBills(){
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
     const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
-    return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
+    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
-  const nd=billList.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].done),done=rows.filter((_,i)=>billList[i].done);
-  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long',...(month.slice(0,4)!==now.slice(0,4)?{year:'numeric'}:{})})}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+billList.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`;
+  const outs=billList.filter(r=>!r.inflow),ins=billList.map((r,i)=>[r,rows[i]]).filter(x=>x[0].inflow);
+  const nd=outs.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].inflow&&!billList[i].done),done=rows.filter((_,i)=>!billList[i].inflow&&billList[i].done);
+  const exp=ins.filter(x=>!x[0].done).reduce((t,x)=>t+(x[0].unit==='INR'?x[0].amount/(S.rate||1):x[0].amount),0),mn=say(month,{month:'long',...(month.slice(0,4)!==now.slice(0,4)?{year:'numeric'}:{})});
+  return (outs.length?`<h2 class="ln"><span>To pay in ${mn}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+outs.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`:'')
+   +(ins.length?`<h2 class="ln"><span>Coming in</span><span class="n in">${exp>=1?'+'+money(exp,0)+' SAR expected':'All received'}</span></h2><div class="grp">${ins.map(x=>x[1]).join('')}</div>`:'');
 }
 function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
@@ -524,7 +529,7 @@ function payBill(r){
   setCur(r.unit);
   const left=Math.max(0,Math.round((r.amount-(r.card?0:r.paid))*100)/100);
   $('amount').value=left||'';
-  $('desc').value=r.card?'':r.plan?r.name:b.match&&!b.name.toLowerCase().includes(b.match.toLowerCase())?b.match+', '+b.name:b.name;
+  $('desc').value=KSH(r.card?'':r.plan?r.name:b.match&&!hasWord(b.name,b.match)?b.match+', '+b.name:b.name);
   group=groupOf(f.category||'');
   if(month!==iso(new Date()).slice(0,7)){const[y,m]=month.split('-').map(Number);f.day='x';$('date').value=month+'-'+String(Math.min(b.day||31,new Date(y,m,0).getDate())).padStart(2,'0')}
   go('add');$('amount').focus();
@@ -542,7 +547,7 @@ function drawList(){
   const es=S.entries.filter(e=>(only==='All'||e.type===only)&&(!q||[e.category,e.account,e.desc,e.by,e.amount].join(' ').toLowerCase().includes(q)));
   $('h-list').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Entries</h1><p style="margin-bottom:14px">This month: −${money(sum(cur.filter(spend)),0)} out, +${money(sum(cur.filter(earn)),0)} in</p><div class="seg" id="only">${[['All','All'],['Expense','Out'],['Income','In'],['Transfer','Transfer']].map(([v,l])=>`<button data-v="${v}" ${on(v,only)}>${l}</button>`).join('')}</div>`;
   let last='',h='';
-  for(const e of es.slice(0,150)){const k=DIR[e.type]||'out',n=clean(e.desc),ri=inrOf(e);
+  for(const e of es.slice(0,150)){const k=DIR[e.type]||'out',n=KSH(clean(e.desc)),ri=inrOf(e);
     if(e.date!==last){last=e.date;const t=sum(es.filter(x=>x.date===last&&x.type==='Expense'));h+=`<p class="day ln"><span>${last===ago(0)?'Today':last===ago(1)?'Yesterday':say(last,{weekday:'long',day:'numeric',month:'short',year:last.slice(0,4)===now.slice(0,4)?undefined:'numeric'})}</span><span class="n">${t?'−'+money(t):''}</span></p>`}
     h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||CN(e.category))}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?CN(e.category):'',ri?money(ri)+(/ INR received at /.test(e.desc)?' INR received':' INR'):'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/e.usd,4)}`:'',e.units?`${e.units} units`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
     if(e.pending)h+=`<p class="note pend">${e.err?'Could not send: '+esc(e.err):'Waiting to send'}</p>`;
@@ -586,7 +591,7 @@ function txList(b){
     if(!after&&!line){line=true;h+=`<p class="chk">Balance set ${short(sd)}, ${new Date(since).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</p>`}
     const into=e.account.toLowerCase()!==b.account.toLowerCase(),plus=into||e.type==='Income';
     const amt=r?(inrOf(e)||e.amount*(S.rate||0)):e.amount,u=r?' INR':'';
-    h+=`<div class="tx"><span><span style="font-weight:600">${esc(clean(e.desc)||CN(e.category))}</span><small>${esc([e.date===ago(0)?'Today':e.date===ago(1)?'Yesterday':short(e.date),into?(e.category==='Card payment'?'Card payment from ':'Transfer from ')+e.account:CN(e.category)].join(', '))}</small></span><span class="n ${plus?'in':'out'}">${plus?'+':'−'}${money(amt)}${u}</span></div>`;
+    h+=`<div class="tx"><span><span style="font-weight:600">${esc(KSH(clean(e.desc))||CN(e.category))}</span><small>${esc([e.date===ago(0)?'Today':e.date===ago(1)?'Yesterday':short(e.date),into?(e.category==='Card payment'?'Card payment from ':'Transfer from ')+e.account:CN(e.category)].join(', '))}</small></span><span class="n ${plus?'in':'out'}">${plus?'+':'−'}${money(amt)}${u}</span></div>`;
   }
   if(!line&&since)h+=`<p class="chk">Balance set ${short(sd)}</p>`;
   return h+(es.length>40?'<p class="note">Latest 40 shown</p>':'');
