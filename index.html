@@ -127,7 +127,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <select class="fld" id="watchsel" aria-labelledby="watchh"></select>
     <div class="two" id="watchnew"><input class="fld" id="wname" placeholder="Watch name" aria-label="Watch name"><input class="fld" id="wref" placeholder="Reference (optional)" aria-label="Reference"></div>
     <p class="note" id="watchnote"></p></div>
-  <div id="usdbox" hidden><h2><label for="usd">US dollars sent to IBKR</label></h2>
+  <div id="usdbox" hidden><h2><label for="usd" id="usdh">SAR</label></h2>
     <input class="fld" id="usd" inputmode="decimal" autocomplete="off" placeholder="0.00">
     <p class="note" id="usdnote"></p></div>
   <h2 id="acch">Paid with</h2><div class="rail" id="accs"></div>
@@ -325,9 +325,12 @@ const spent=(c,m)=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===c&&e
 const num=id=>{const v=$(id).value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
 const amount=()=>num('amount');
 const buying=()=>f.category==='Investment'&&f.account==='IBKR';
-const inr=()=>f.cur==='INR'&&!buying();
+// Transfers to or from IBKR are typed in US dollars. The SAR box (id usd) holds the riyals that left or reached the bank; empty = USD x 3.75.
+const ibx=()=>f.type==='Transfer'&&(f.to==='IBKR'||f.account==='IBKR');
+const USDSAR=3.75;
+const inr=()=>f.cur==='INR'&&!buying()&&!ibx();
 const rateOf=()=>rates[dateOf()]; // INR per SAR on the entry's date
-const sar=()=>{if(buying())return Math.round(amount()*S.ibkr.rate*100)/100;if(!inr())return amount();const r=rateOf();return r&&r.rate?Math.round(amount()/r.rate*100)/100:0};
+const sar=()=>{if(ibx())return num('usd')||Math.round(amount()*USDSAR*100)/100;if(buying())return Math.round(amount()*S.ibkr.rate*100)/100;if(!inr())return amount();const r=rateOf();return r&&r.rate?Math.round(amount()/r.rate*100)/100:0};
 const rcvOn=()=>f.type==='Transfer'&&!!f.to&&INDIA.test(f.to)&&!inr();
 const units=()=>{const v=$('units').value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,8}$/.test(v)&&+v>0?+v:0};
 const dateOf=()=>f.day==='x'?$('date').value:ago(+f.day);
@@ -339,11 +342,11 @@ async function getRate(){
   if(view==='add')drawSave();
 }
 function setCur(c){f.cur=c;getRate()}
-function drawUnit(){const u=$('unit'),ib=buying();u.disabled=ib;u.textContent=ib?'USD':f.cur;u.setAttribute('aria-label',ib?'Currency: US dollars':`Currency: ${f.cur}. Tap to switch to ${f.cur==='SAR'?'INR':'SAR'}`)}
+function drawUnit(){const u=$('unit'),ib=buying()||ibx();u.disabled=ib;u.textContent=ib?'USD':f.cur;u.setAttribute('aria-label',ib?'Currency: US dollars':`Currency: ${f.cur}. Tap to switch to ${f.cur==='SAR'?'INR':'SAR'}`)}
 
 function drawAdd(){
   const t=f.type,m=iso(new Date()).slice(0,7);
-  if(t==='Transfer'){if(f.to===f.account)f.to='';const k=!f.to?'':f.to==='IBKR'?'IBKR transfer':/card/i.test(f.to)?'Card payment':'Account transfer';f.category=S.categories.includes(k)?k:''}
+  if(t==='Transfer'){if(f.to===f.account)f.to='';const k=!f.to?'':f.to==='IBKR'||f.account==='IBKR'?'IBKR transfer':/card/i.test(f.to)?'Card payment':'Account transfer';f.category=S.categories.includes(k)?k:''}
   const c=f.category;
   for(const b of $('types').children)b.setAttribute('aria-pressed',b.dataset.v===t);
   $('sign').textContent=SIGN[t];
@@ -358,8 +361,8 @@ function drawAdd(){
   $('catnote').hidden=true;
   $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'From':'Paid with';
   const acc=sortAcc(c,f.cur==='INR');
-  if(f.account==='IBKR'&&c!=='Investment')f.account=store.get('acc')||'';
-  if(c==='Investment'&&S.ibkr)acc.unshift('IBKR');
+  if(f.account==='IBKR'&&c!=='Investment'&&t!=='Transfer')f.account=store.get('acc')||'';
+  if((c==='Investment'||t==='Transfer')&&S.ibkr){const i=acc.indexOf('IBKR');if(i>=0)acc.splice(i,1);acc.unshift('IBKR')}
   $('buybox').hidden=!buying();drawUnit();
   $('holds').innerHTML=(S.holdings||[]).map(x=>`<option value="${esc(x)}">`).join('');
   const card=(a,s)=>{const i=a.search(/ (?!NBD)/),h=i<0?a:a.slice(0,i),r=i<0?'':a.slice(i+1);return `<button class="card" data-v="${esc(a)}" ${on(a,s)}><b>${esc(h)}${svg(/card/i.test(a)?CARD:/cash/i.test(a)?CASH:BANK)}</b><span>${esc(r?r[0].toUpperCase()+r.slice(1):a==='IBKR'?money(S.ibkr.cash)+' USD':'In hand')}</span>${balOf(a)?`<small>${esc(nowTxt(balOf(a),0))}</small>`:''}</button>`};
@@ -367,7 +370,7 @@ function drawAdd(){
   const rail=(l,s)=>l.map((a,i)=>(i&&a!=='IBKR'&&INDIA.test(a)!==INDIA.test(l[i-1])?`<span class="sep">${INDIA.test(a)?'Kashmir':'Saudi'}</span>`:'')+card(a,s)).join('');
   $('accs').innerHTML=rail(acc,f.account);
   $('tobox').hidden=t!=='Transfer';
-  $('tos').innerHTML=t!=='Transfer'?'':rail([...(S.ibkr?['IBKR']:[]),...acc.filter(a=>a!==f.account&&a!=='IBKR')],f.to);
+  $('tos').innerHTML=t!=='Transfer'?'':rail([...(S.ibkr&&f.account!=='IBKR'?['IBKR']:[]),...acc.filter(a=>a!==f.account&&a!=='IBKR')],f.to);
   $('rcvbox').hidden=!rcvOn();
   $('accs').scrollLeft=L;$('tos').scrollLeft=T;
   const w=c==='Watch sale'||c==='Watch purchase';$('watchbox').hidden=!w;
@@ -376,7 +379,8 @@ function drawAdd(){
     const ws=S.watches.map(x=>x.name);if(f.watch&&sale&&!ws.includes(f.watch))ws.unshift(f.watch);
     $('watchsel').innerHTML='<option value="">Choose a watch</option>'+ws.map(n=>`<option${n===f.watch?' selected':''}>${esc(n)}</option>`).join('');
     }
-  $('usdbox').hidden=c!=='IBKR transfer';
+  $('usdbox').hidden=!ibx();
+  if(ibx())$('usdh').textContent=f.account==='IBKR'?`SAR received${f.to?' in '+KSH(f.to):''} (optional)`:`SAR taken${f.account?' from '+KSH(f.account):''} (optional)`;
   $('desch').textContent=PALCATS.includes(c)?'Name':'Note';
   const pals=PALCATS.includes(c)?palNames(c):[];$('palbox').hidden=!pals.length;
   $('pals').innerHTML=pals.map(n=>`<button data-v="${esc(n)}" ${on(n,palOf($('desc').value))}>${esc(n)}</button>`).join('');
@@ -401,14 +405,17 @@ function drawSave(){
     h=`${CN(c)}: ${money(Math.abs(left),0)} ${left>=0?'left':'over'}${n?' after this':''}`}
   const ib=buying(),had=ib&&f.edit&&f.was.account==='IBKR'?f.was.usd:0;
   if(ib&&n)h=`= ${money(sar())} SAR${n<=S.ibkr.cash+had?`. ${money(S.ibkr.cash+had-n)} USD left in IBKR`:''}`;
+  const ix=ibx(),out=ix&&f.account==='IBKR',hadOut=out&&f.edit&&f.was.category==='IBKR transfer'&&f.was.account==='IBKR'?-f.was.usd:0;
+  if(ix&&n)h=`= ${money(sar())} SAR${num('usd')?'':' at '+USDSAR}${out&&n<=S.ibkr.cash+hadOut?`. ${money(S.ibkr.cash+hadOut-n)} USD left in IBKR`:''}`;
+  $('usd').placeholder=ix&&n?money(n*USDSAR):'0.00';
   if(conv&&h!==conv)h=conv+(h?' · '+h:'');
   $('hint').textContent=h;
-  const u=num('usd'),inv=c==='IBKR transfer';
+  const u=num('usd'),inv=ix;
   const g=num('rcv');$('rcvnote').textContent=rcvOn()&&g&&n?`${money(g/n,4)} INR per SAR`:'';
-  $('usdnote').textContent=inv&&u&&n&&u<=n?`${money(n/u,4)} SAR per USD`:'';
-  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&!$('usd').value?'Enter the US dollars':inv&&(!u||u>n)?'Check the dollar amount':c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK?'Enter who you paid back':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
+  $('usdnote').textContent=inv&&u&&n?`${money(u/n,4)} SAR per USD`:'';
+  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&$('usd').value.trim()&&(!u||u<n*3||u>n*4.5)?'Check the SAR amount':out&&n>S.ibkr.cash+hadOut+.001?`IBKR only has ${money(S.ibkr.cash+hadOut)} USD`:c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK?'Enter who you paid back':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
-  $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib?' USD':rs?' INR':''}, ${CN(c)}`);
+  $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib||ix?' USD':rs?' INR':''}, ${CN(c)}`);
   $('cancel').hidden=!f.edit;
 }
 const key=()=>[amount(),f.cur,f.category,dateOf()].join('|');
@@ -457,7 +464,7 @@ function drawBills(){
       const u=RUPEE(cb)?'INR':'SAR',owed=Math.max(0,cb.kind==='inrcard'?cb.fields[0].value:cb.shown),hit=es.filter(e=>e.category==='Card payment'&&toOf(e).toLowerCase()===b.to.toLowerCase());
       const pd=hit.reduce((t,e)=>t+inr(e,u),0);
       if(!(cur&&owed>=1)&&!pd)continue;
-      billList.push({b,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,done:cur?owed<1:true,last:hit[0]&&hit[0].date});
+      billList.push({b,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,done:cur?owed<1||pd>0&&pd>=(owed+pd)*.97:true,last:hit[0]&&hit[0].date});
     }else if(b.amount){
       const hit=es.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||e.desc.toLowerCase().includes(b.match.toLowerCase())));
       const pd=hit.reduce((t,e)=>t+inr(e,b.currency),0);
@@ -469,14 +476,16 @@ function drawBills(){
     billList.push({plan:p,name:p.name,cat:guess(p.name),unit:'SAR',amount:Math.abs(p.amount),paid:got?Math.abs(p.amount):0,done:got,inflow:p.amount>0});
   }
   if(!billList.length)return '';
+  const marks=(S.marks||{})[month]||[];
+  for(const r of billList){r.key=r.plan?'p:'+r.name:'b:'+r.b.name;r.auto=r.done;r.marked=!r.done&&marks.includes(r.key);if(r.marked)r.done=true}
   const rows=billList.map((r,i)=>{
     const b=r.b||{},due=b.day?`${ord(b.day)} ${say(month,{month:'short'})}`:'',late=cur&&b.day&&today>b.day&&!r.done;
-    const st=r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
+    const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
       :r.card?(r.paid?`Paid ${money(r.paid,0)} this month`:'Owed')
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):'Not paid';
-    const when=r.done||r.plan?'':late?` · <span class="warn">was due ${due}</span>`:due?` · due ${due}`:'';
+    const when=r.plan?'':late?` · <span class="warn">was due ${due}</span>`:due?` · due ${due}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
-    return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.done||month>now?'':`<button data-quick="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
+    return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
   const nd=billList.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].done),done=rows.filter((_,i)=>billList[i].done);
   return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+billList.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`;
@@ -494,26 +503,13 @@ function payBill(r){
   if(month!==iso(new Date()).slice(0,7)){const[y,m]=month.split('-').map(Number);f.day='x';$('date').value=month+'-'+String(Math.min(b.day||31,new Date(y,m,0).getDate())).padStart(2,'0')}
   go('add');$('amount').focus();
 }
-// Mark paid: one tap logs the bill in full from its usual account (Bills tab, Paid with). Undo removes it.
-// Tapping the row opens the same entry in the form, to change the amount or account first.
-let qbusy=false;
-async function quickPay(r,btn){
-  if(qbusy)return;
-  const b=r.b||{},acc=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'',rup=r.unit==='INR';
-  const to=r.card?acc(b.to):'',cat=r.card?'Card payment':r.plan?r.cat:b.category;
-  let from=acc(b.account);
-  if(!from){const s=acc(store.get('acc'));if(s&&INDIA.test(s)===rup&&s!==to)from=s}
-  const amt=Math.round(Math.max(0,r.amount-(r.card?0:r.paid))*100)/100;
-  if(!from||!cat||!S.categories.includes(cat)||amt<=0||(r.card&&(!to||to===from)))return payBill(r);
-  const now=iso(new Date()).slice(0,7),[y,m]=month.split('-').map(Number);
-  const date=month===now?iso(new Date()):month+'-'+String(Math.min(b.day||31,new Date(y,m,0).getDate())).padStart(2,'0');
-  const desc=r.card?'To '+to:r.plan?r.name:b.match&&!b.name.toLowerCase().includes(b.match.toLowerCase())?b.match+', '+b.name:b.name;
-  const x={id:newId(),date,category:cat,account:from,desc,amount:rup?0:amt,currency:rup?'INR':'SAR',inr:rup?amt:0,watch:'',ref:'',usd:0,holding:'',units:0,received:0};
-  qbusy=true;btn.disabled=true;btn.textContent='Saving…';
-  try{setState(await call('save',x))}catch(e){qbusy=false;if(e.locked)return lock(e.message);draw();toast(e.message);return}
-  qbusy=false;draw();
-  const tb=r.card&&balOf(to),after=tb?`. ${KSH(tb.label)} now ${nowTxt(tb)}`:'';
-  toast(`${KSH(r.name)} marked paid: ${money(amt)}${rup?' INR':''} from ${KSH(from)}${after}`,async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
+// Mark paid ticks a row off for the month on screen and logs nothing. Undo takes the tick off.
+let mbusy=false;
+async function markBill(r,paid,btn){
+  if(mbusy)return;mbusy=true;if(btn){btn.disabled=true;btn.textContent='Saving…'}
+  try{setState(await call('markBill',{key:r.key,month,paid}))}catch(e){mbusy=false;if(e.locked)return lock(e.message);draw();toast(e.message);return}
+  mbusy=false;draw();
+  toast(`${KSH(r.name)} ${paid?(r.inflow?'marked received':'marked paid'):'marked not paid'}`,paid?()=>markBill(r,false):null);
 }
 function drawList(){
   const q=$('q').value.trim().toLowerCase(),now=iso(new Date()).slice(0,7),cur=S.entries.filter(e=>e.date.startsWith(now));
@@ -597,8 +593,9 @@ function drawBal(){
 }
 function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
-  reset(typeOf(e.category));const card=e.category!=='IBKR transfer'&&toOf(e);
-  Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:e.account==='IBKR'?'IBKR':S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:e.category==='IBKR transfer'?'IBKR':card||'',watch:edit?e.watch:''});
+  const ibt=e.category==='IBKR transfer';
+  reset(typeOf(e.category));const card=(!ibt||e.account==='IBKR')&&toOf(e);
+  Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:e.account==='IBKR'?'IBKR':S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:ibt&&e.account!=='IBKR'?'IBKR':card||'',watch:edit?e.watch:''});
   group=groupOf(e.category);$('amount').value=edit?e.amount:'';
   const t=e.desc.trim().match(INR_TAG),rd=t?e.desc.trim().replace(INR_TAG,'').trim():e.desc.trim();
   $('desc').value=card?rd.slice(card.length+5):rd;
@@ -606,7 +603,7 @@ function fill(e,edit){
   setCur(e.account!=='IBKR'&&((t&&!got)||INDIA.test(f.account))?'INR':'SAR');if(edit&&t&&!got)$('amount').value=t[1].replace(/,/g,'');
   $('hold').value=e.holding||'';
   if(edit&&e.account==='IBKR'){$('amount').value=e.usd;$('units').value=e.units}
-  if(edit){$('usd').value=e.usd||'';if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
+  if(edit){$('usd').value=ibt?e.amount:'';if(ibt)$('amount').value=Math.abs(e.usd)||'';if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
   go('add');$('amount').focus();
 }
 let tt;function toast(msg,undo){const t=$('toast');t.hidden=true;void t.offsetWidth;t.hidden=false;t.firstChild.textContent=msg;t.lastChild.hidden=!undo;t.lastChild.onclick=()=>{t.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,8000)}
@@ -633,12 +630,13 @@ $('save').addEventListener('click',async()=>{
   if(!f.edit&&warned!==key()){const dup=S.entries.find(e=>e.amount===n&&e.category===c&&e.date===d);
     if(dup){warned=key();$('saveerr').textContent=`${dup.by==='Daily Log'?'The Daily Log':dup.by} already has ${money(n)} under ${CN(c)} for that day. Save it anyway?`;drawSave();$('saveerr').scrollIntoView({block:'center'});return}}
   let desc=$('desc').value.trim();
-  if(f.type==='Transfer'&&c!=='IBKR transfer')desc='To '+f.to+(desc?': '+desc:'');
+  const ix=ibx();
+  if(f.type==='Transfer'&&f.to!=='IBKR')desc='To '+f.to+(desc?': '+desc:'');
   const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
   if(watch&&!desc)desc=watch;
   if(ib&&!desc)desc='Bought '+$('hold').value.trim();
   const rs=inr(),typed=amount();
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():c==='IBKR transfer'?num('usd'):0,holding:ib?$('hold').value.trim():'',units:ib?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib?$('hold').value.trim():'',units:ib?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   let ok=false,queued=false;
   try{setState(await call('save',x));ok=true}catch(e){
@@ -646,10 +644,10 @@ $('save').addEventListener('click',async()=>{
     else if(e.locked){busy=false;return lock(e.message)}else $('saveerr').textContent=e.message}
   busy=false;
   if(!ok){if(S)drawSave();$('saveerr').scrollIntoView({block:'center'});return}
-  if(queued){if(!ib)store.set('acc',f.account);reset();go('add');toast(`Offline. ${s} ${rs?money(typed)+' INR':money(n)}, ${CN(c)} will send later`);return}
+  if(queued){if(!ib&&f.account!=='IBKR')store.set('acc',f.account);reset();go('add');toast(`Offline. ${s} ${rs?money(typed)+' INR':money(n)}, ${CN(c)} will send later`);return}
   const nb=balOf(f.account),tb=f.type==='Transfer'&&balOf(f.to),after=[nb,tb].filter(Boolean).map(b=>`. ${KSH(b.label)} now ${nowTxt(b)}`).join('');
-  if(!ib)store.set('acc',f.account);reset();go(edit?'list':'add');
-  toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':money(n)}, ${CN(c)}${after}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
+  if(!ib&&f.account!=='IBKR')store.set('acc',f.account);reset();go(edit?'list':'add');
+  toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':ix?money(Math.abs(x.usd))+' USD ('+money(n)+' SAR)':money(n)}, ${CN(c)}${after}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
 });
 $('bals').addEventListener('click',e=>{if(bbusy)return;const b=e.target.closest('[data-b]'),x=e.target.closest('[data-x]');
   if(b){bopen=bopen===b.dataset.b?null:b.dataset.b;bedit=null;drawBal();return}
@@ -668,7 +666,7 @@ $('bals').addEventListener('submit',async e=>{
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
-$('v-month').addEventListener('click',e=>{const q=e.target.closest('[data-quick]');if(q)return quickPay(billList[+q.dataset.quick],q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+$('v-month').addEventListener('click',e=>{const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
@@ -683,7 +681,9 @@ $('entries').addEventListener('click',async ev=>{
     draw();toast('Entry deleted from this phone');return}
   if(a.dataset.a!=='del')return fill(e,a.dataset.a==='edit');
   if(a.textContent!=='Tap again to delete'){a.textContent='Tap again to delete';return}
-  a.disabled=true;open=null;if(await run('remove',{id:e.id})){drawList();toast('Entry deleted')}else if(S)drawList();
+  a.disabled=true;open=null;
+  const hit=[e.account,toOf(e)].map(balOf).filter(b=>b&&b.since&&e.t&&e.t<=b.since);
+  if(await run('remove',{id:e.id})){drawList();toast(hit.length?`Entry deleted. ${hit.map(b=>KSH(b.label)).join(' and ')} stays at the balance you checked on ${short(hit[0].checked)}, which already includes this entry`:'Entry deleted')}else if(S)drawList();
 });
 $('out').addEventListener('click',()=>lock());
 $('pinform').addEventListener('submit',async e=>{e.preventDefault();$('pinerr').textContent='Checking…';
