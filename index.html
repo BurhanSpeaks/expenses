@@ -424,10 +424,15 @@ function drawMonth(){
   const now=iso(new Date()).slice(0,7),tot=S.living.reduce((t,l)=>t+l[1],0),use=S.living.reduce((t,l)=>t+spent(l[0],month),0),left=tot-use;
   const [y,mm]=month.split('-').map(Number),days=new Date(y,mm,0).getDate(),day=new Date().getDate(),cur=month===now,pace=cur?day/days*100:null;
   const es=S.entries.filter(e=>e.date.startsWith(month)),o=sum(es.filter(spend)),inn=sum(es.filter(earn));
+  // Months run from the first month with entries to the last month on the Plan tab. Later months show the plan.
+  const first=S.entries.reduce((a,e)=>e.date.slice(0,7)<a?e.date.slice(0,7):a,now),last=Object.keys(S.plan||{}).sort().pop()||now,fut=month>now,pl=(S.plan||{})[month];
   const bar=(s,b,p=pace)=>`<span class="bar${s>b?' over':''}" style="display:block"><i style="width:${b?Math.min(100,s/b*100):s?100:0}%"></i>${p===null?'':`<b style="left:${pace}%"></b>`}</span>`;
-  $('h-month').innerHTML=`<div class="mon"><button data-m="-1" aria-label="Previous month">${svg('M15 5l-7 7 7 7')}</button><h1>${say(month,{month:'long',year:'numeric'})}</h1><button data-m="1" aria-label="Next month"${month>=now?' disabled':''}>${svg('M9 5l7 7-7 7')}</button></div>
-   <p class="n big">${money(Math.abs(left),0)}</p><p style="margin-bottom:14px">SAR ${left<0?'over':'left of'} ${money(tot,0)}</p>${bar(use,tot)}<p class="hint">${cur&&left>0?`${money(left/(days-day+1),0)} a day for ${days-day+1} days`:''}</p>`;
-  $('flow').innerHTML=`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span></div>`;
+  $('h-month').innerHTML=`<div class="mon"><button data-m="-1" aria-label="Previous month"${month<=first?' disabled':''}>${svg('M15 5l-7 7 7 7')}</button><h1>${say(month,{month:'long',year:'numeric'})}</h1><button data-m="1" aria-label="Next month"${month>=(last>now?last:now)?' disabled':''}>${svg('M9 5l7 7-7 7')}</button></div>
+   ${fut?`<p class="n big">${money(tot,0)}</p><p style="margin-bottom:14px">SAR planned for everyday spending</p>${bar(0,tot,null)}<p class="hint">Your plan for this month</p>`
+   :`<p class="n big">${money(Math.abs(left),0)}</p><p style="margin-bottom:14px">SAR ${left<0?'over':'left of'} ${money(tot,0)}</p>${bar(use,tot)}<p class="hint">${cur&&left>0?`${money(left/(days-day+1),0)} a day for ${days-day+1} days`:''}</p>`}`;
+  const pi=(S.planned||[]).filter(p=>p.month===month),pin=fut&&pl?pl.salary+pi.filter(p=>p.amount>0).reduce((t,p)=>t+p.amount,0):0,pout=fut&&pl?pl.loan+pl.living+pl.invest-pi.filter(p=>p.amount<0).reduce((t,p)=>t+p.amount,0):0;
+  $('flow').innerHTML=fut?(pl?`<div data-dir="out">Planned out<span class="n">−${money(pout,0)}</span></div><div data-dir="in">Planned in<span class="n">+${money(pin,0)}</span></div>`:'')
+   :`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span></div>`;
   const per=Array.from({length:days},(_,i)=>sum(es.filter(e=>e.type==='Expense'&&groupOf(e.category)==='Everyday'&&+e.date.slice(8)===i+1))),mx=Math.max(...per);
   const d=dayOn||(cur?day:per.indexOf(mx)+1);
   $('daily').innerHTML=mx?`<h2>Everyday spending by day</h2><p class="ln" style="margin-bottom:10px"><span>${say(month+'-'+String(d).padStart(2,'0'),{weekday:'long',day:'numeric',month:'long'})}</span><span class="n">${money(per[d-1]||0)}</span></p>
@@ -503,13 +508,13 @@ function drawBills(){
     const b=r.b||{},late=cur&&r.due&&!r.done&&r.due<iso(new Date());
     const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
       :r.card?(r.paid?`Paid ${money(r.paid,0)} so far`:'Owed')
-      :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):'Not paid';
+      :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
     const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
     return `<div class="bill${r.done?' done':''}"><span class="ic">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n">${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
   const nd=billList.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].done),done=rows.filter((_,i)=>billList[i].done);
-  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long'})}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+billList.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`;
+  return `<h2 class="ln"><span>To pay in ${say(month,{month:'long',...(month.slice(0,4)!==now.slice(0,4)?{year:'numeric'}:{})})}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+billList.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`;
 }
 function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
