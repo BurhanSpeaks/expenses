@@ -176,7 +176,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 select.dd{border:0;background:none;color:var(--d);font:inherit;font-size:14px;font-weight:600;padding:0;margin-left:4px;text-decoration:underline}
 .pal{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}.pal small{display:block;color:var(--soft);font-size:14px}
 </style>
-<section id="v-month" hidden><div class="flow" id="flow"></div><div id="bills"></div><div id="daily"></div><h2>Everyday budget</h2><div id="bars"></div><div id="fixed"></div><div id="kash"></div><div id="pal"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
+<section id="v-month" hidden><div class="flow" id="flow"></div><div id="bills"></div><div id="pace"></div><div id="daily"></div><h2>Everyday budget</h2><div id="bars"></div><div id="fixed"></div><div id="kash"></div><div id="pal"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
 
 <style>
 .day{font-weight:700;margin:26px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line)}.day .n{font-size:15px;color:var(--soft)}
@@ -437,6 +437,7 @@ function drawMonth(){
    :`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span></div>`;
   const per=Array.from({length:days},(_,i)=>sum(es.filter(e=>e.type==='Expense'&&groupOf(e.category)==='Everyday'&&+e.date.slice(8)===i+1))),mx=Math.max(...per);
   const d=dayOn||(cur?day:per.indexOf(mx)+1);
+  $('pace').innerHTML=fut?'':paceChart(per,tot,cur?day:days,days);
   $('daily').innerHTML=mx?`<h2>Everyday spending by day</h2><p class="ln" style="margin-bottom:10px"><span>${say(month+'-'+String(d).padStart(2,'0'),{weekday:'long',day:'numeric',month:'long'})}</span><span class="n">${money(per[d-1]||0)}</span></p>
    <div class="days">${per.map((v,i)=>`<button data-d="${i+1}" ${on(i+1,d)} aria-label="${i+1}: ${money(v)}"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i></button>`).join('')}</div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span>29</span></div>`:'';
   const row=([c,b],p)=>{const s=spent(c,month),l=es.filter(e=>e.category===c&&e.type==='Expense');
@@ -595,6 +596,30 @@ function txList(b){
   }
   if(!line&&since)h+=`<p class="chk">Balance set ${short(sd)}</p>`;
   return h+(es.length>40?'<p class="note">Latest 40 shown</p>':'');
+}
+// Everyday spending through the month, added up day by day, against the budget spread evenly over the month.
+function paceChart(per,tot,upto,days){
+  if(!tot&&!per.some(Boolean))return '';
+  const cum=[0];per.slice(0,upto).forEach((v,i)=>cum.push(cum[i]+v));
+  const spent=cum[cum.length-1],should=tot*upto/days,top=Math.max(tot,spent)*1.08||1,diff=spent-should;
+  const W=340,H=170,L=4,R=46,T=10,B=22,x=dd=>L+dd/days*(W-L-R),y=v=>T+(1-v/top)*(H-T-B),f=n=>n.toFixed(1);
+  const line=cum.map((v,i)=>`${f(x(i))},${f(y(v))}`).join(' '),area=`${f(x(0))},${f(y(0))} ${line} ${f(x(upto))},${f(y(0))}`;
+  const col=diff>0?'var(--out)':'var(--in)',ticks=[1,8,15,22,days].filter((t,i,a)=>a.indexOf(t)===i);
+  const lx=Math.min(x(upto),W-R-2),ly=y(spent);
+  return `<h2 class="ln"><span>Spending vs budget</span><span class="n" style="color:${col}">${money(Math.abs(diff),0)} ${diff>0?'over':'under'}</span></h2>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-size:11px" role="img" aria-label="Everyday spending ${money(spent,0)} SAR against ${money(should,0)} SAR the budget allows by day ${upto}">
+   <line x1="${L}" x2="${W-R}" y1="${f(y(0))}" y2="${f(y(0))}" style="stroke:var(--line)"/>
+   <line x1="${L}" x2="${W-R}" y1="${f(y(tot))}" y2="${f(y(tot))}" style="stroke:var(--line)" stroke-dasharray="2 3"/>
+   <text x="${W-R+4}" y="${f(y(tot)+4)}" style="fill:var(--soft)">${money(tot,0)}</text>
+   <line x1="${f(x(0))}" y1="${f(y(0))}" x2="${f(x(days))}" y2="${f(y(tot))}" style="stroke:var(--soft)" stroke-width="1.6" stroke-dasharray="5 4"/>
+   <polygon points="${area}" style="fill:${col};opacity:.12"/>
+   <polyline points="${line}" fill="none" style="stroke:${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+   <circle cx="${f(x(upto))}" cy="${f(ly)}" r="4" style="fill:${col}"/>
+   <text x="${f(lx+6)}" y="${f(Math.max(T+8,ly-8))}" style="fill:var(--ink);font-weight:700">${money(spent,0)}</text>
+   ${ticks.map(t=>`<text x="${f(x(t))}" y="${H-6}" text-anchor="middle" style="fill:var(--soft)">${t}</text>`).join('')}
+  </svg>
+  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:${col}">━</b> Spent</span><span><b style="color:var(--soft)">┅</b> Budget pace</span></p>
+  <p class="hint">${money(spent,0)} SAR spent by day ${upto}. The budget allows ${money(should,0)} by then${upto===days?'':` and ${money(tot,0)} for the month`}.</p>`;
 }
 function nwChart(h){
   if(!h||h.length<2)return '';
