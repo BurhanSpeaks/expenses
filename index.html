@@ -430,7 +430,7 @@ const key=()=>[amount(),f.cur,f.category,dateOf()].join('|');
 function drawMonth(){
   const now=iso(new Date()).slice(0,7),tot=S.living.reduce((t,l)=>t+l[1],0),use=S.living.reduce((t,l)=>t+spent(l[0],month),0),left=tot-use;
   const [y,mm]=month.split('-').map(Number),days=new Date(y,mm,0).getDate(),day=new Date().getDate(),cur=month===now,pace=cur?day/days*100:null;
-  const es=S.entries.filter(e=>e.date.startsWith(month)),o=sum(es.filter(spend)),inn=sum(es.filter(earn)),sal=sum(es.filter(e=>earn(e)&&/^(Salary|Allowance|Bonus)$/.test(e.category)));
+  const es=S.entries.filter(e=>e.date.startsWith(month)),o=sum(es.filter(spend)),inn=sum(es.filter(earn)),ins=Object.entries(es.filter(earn).reduce((t,e)=>(t[e.category]=(t[e.category]||0)+e.amount,t),{})).sort((a,b)=>/^Salary$/.test(b[0])-/^Salary$/.test(a[0])||b[1]-a[1]).slice(0,3);
   // Months run from the first month with entries to the last month on the Plan tab. Later months show the plan.
   const first=S.entries.reduce((a,e)=>e.date.slice(0,7)<a?e.date.slice(0,7):a,now),last=Object.keys(S.plan||{}).sort().pop()||now,fut=month>now,pl=(S.plan||{})[month];
   const bar=(s,b,p=pace)=>`<span class="bar${s>b+.5?' over':''}" style="display:block"><i style="width:${b?Math.min(100,s/b*100):s?100:0}%"></i>${p===null?'':`<b style="left:${pace}%"></b>`}</span>`;
@@ -439,7 +439,7 @@ function drawMonth(){
    :`<p class="n big">${money(Math.abs(left),0)}</p><p style="margin-bottom:14px">SAR ${left<-.5?'over':'left of'} ${money(tot,0)}</p>${bar(use,tot)}<p class="hint">${cur&&left>0?`${money(left/(days-day+1),0)} a day for ${days-day+1} days`:''}</p>`}`;
   const pi=(S.planned||[]).filter(p=>p.month===month),pin=fut&&pl?pl.salary+pi.filter(p=>p.amount>0).reduce((t,p)=>t+p.amount,0):0,pout=fut&&pl?pl.loan+pl.living+pl.invest-pi.filter(p=>p.amount<0).reduce((t,p)=>t+p.amount,0):0;
   $('flow').innerHTML=fut?(pl?`<div data-dir="out">Planned out<span class="n">−${money(pout,0)}</span></div><div data-dir="in">Planned in<span class="n">+${money(pin,0)}</span></div>`:'')
-   :`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span>${inn?`<small style="display:block;font-size:13px;margin-top:2px;color:var(--soft)">${money(sal,0)} salary${inn-sal>.5?` · ${money(inn-sal,0)} other`:''}</small>`:''}</div>`;
+   :`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span>${inn?`<small style="display:block;font-size:13px;margin-top:2px;color:var(--soft)">${ins.map(([c,v])=>esc(CN(c))+' '+money(v,0)).join(' · ')}</small>`:''}</div>`;
   const per=Array.from({length:days},(_,i)=>sum(es.filter(e=>e.type==='Expense'&&groupOf(e.category)==='Everyday'&&+e.date.slice(8)===i+1))),mx=Math.max(...per);
   const d=dayOn||(cur?day:per.indexOf(mx)+1);
   $('pace').innerHTML=fut?'':paceChart(per,tot,cur?day:days,days);
@@ -449,7 +449,7 @@ function drawMonth(){
   $('daily').innerHTML=mx?`<h2>Everyday spending by day</h2><p class="ln" style="margin-bottom:10px"><span>${say(month+'-'+String(d).padStart(2,'0'),{weekday:'long',day:'numeric',month:'long'})}</span><span class="n">${money(per[d-1]||0)}</span></p>
    <div class="days">${per.map((v,i)=>`<button data-d="${i+1}" ${on(i+1,d)} aria-label="${i+1}: ${money(v)}"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i></button>`).join('')}</div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span>29</span></div>`:'';
   const row=([c,b],p)=>{const s=spent(c,month),l=es.filter(e=>e.category===c&&e.type==='Expense');
-    return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span class="ic">${icon(c)}</span><span><span class="ln"><span>${esc(CN(c))}</span><span><span class="n">${money(s,0)}</span> <span style="color:var(--soft)">of ${money(b,0)}</span></span></span>${bar(s,b,p)}${s>b+.5?`<small class="out">${money(s-b,0)} over</small>`:''}</span></button>`+
+    return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span class="ic">${icon(c)}</span><span><span class="ln"><span>${esc(CN(c))}</span><span><span class="n">${money(s,0)}</span> <span style="color:var(--soft)">${b?'of '+money(b,0):'no budget'}</span></span></span>${b?bar(s,b,p):''}${b&&s>b+.5?`<small class="out">${money(s-b,0)} over</small>`:''}</span></button>`+
      (open===c?`<div class="sub">${l.map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(KSH(e.desc.trim())||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing this month</span>'}</div>`:'')};
   $('bars').innerHTML=SUBS.map(([n])=>{const ls=S.living.filter(l=>subOf(l[0])===n);if(!ls.length)return '';const sb=ls.reduce((a,l)=>a+l[1],0),ss=ls.reduce((a,l)=>a+spent(l[0],month),0);
     return `<p class="ln" style="margin:16px 4px 8px;font-weight:600"><span>${n}</span><span><span class="n${ss>sb+.5?' out':''}">${money(ss,0)}</span> <span style="color:var(--soft);font-weight:400">of ${money(sb,0)}</span></span></p><div class="grp">${ls.map(l=>row(l,pace)).join('')}</div>`}).join('');
