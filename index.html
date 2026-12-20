@@ -361,10 +361,10 @@ function drawAdd(){
   $('cats').style.marginTop=t==='Expense'?'':'24px';$('cats').hidden=t==='Transfer'||t==='Expense'&&group===KASH;
   if(t==='Expense'&&group==='Everyday')l.sort((a,b)=>SUBS.findIndex(s=>s[0]===subOf(a))-SUBS.findIndex(s=>s[0]===subOf(b)));
   let lastSub='';
-  $('cats').innerHTML=l.map(x=>{const b=S.full&&t==='Expense'&&S.living.find(y=>y[0]===x),u=b&&b[1]?spent(x,m)/b[1]:0;
+  $('cats').innerHTML=l.map(x=>{const b=S.full&&t==='Expense'&&S.living.find(y=>y[0]===x),sp=b?spent(x,m):0,u=b&&b[1]?sp/b[1]:0,nb=b&&!b[1]&&sp>0;
     const hd=t==='Expense'&&group==='Everyday'&&subOf(x)!==lastSub?`<p style="grid-column:1/-1;margin:${lastSub?'6px':'0'} 0 -6px;font-size:13px;font-weight:600;color:var(--soft)">${lastSub=subOf(x)}</p>`:'';
-    const ring=b?`<svg class="r" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" stroke="var(--line)"/>${u?`<circle cx="30" cy="30" r="28" stroke="var(--${u>1?'out':'bar'})" pathLength="100" stroke-dasharray="${Math.min(100,u*100)} 100"/>`:''}</svg>`:'';
-    return hd+`<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(CN(x))}</button>`}).join('');
+    const ring=b?`<svg class="r" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" stroke="var(--line)"/>${u?`<circle cx="30" cy="30" r="28" stroke="var(--${u>1.005?'out':'bar'})" pathLength="100" stroke-dasharray="${Math.min(100,u*100)} 100"/>`:nb?`<circle cx="30" cy="30" r="28" stroke="var(--soft)" stroke-dasharray="3 4"/>`:''}</svg>`:'';
+    return hd+`<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(CN(x))}${nb?`<small style="display:block;font-size:12px;color:var(--soft);font-weight:400">${money(sp,0)} spent</small>`:''}</button>`}).join('');
   $('catnote').hidden=true;
   $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'From':'Paid with';
   const acc=sortAcc(c,f.cur==='INR');
