@@ -647,7 +647,7 @@ function planChart(){
   const P=ms.map(m=>S.plan[m]),ser=[['cash','Cash','var(--in)'],['card','Card balance','var(--out)'],['worth','Investments','var(--mv)']];
   const all=P.flatMap(p=>[p.cash,p.card,p.worth]),lo=Math.min(0,...all),hi=Math.max(1,...all)*1.08;
   const W=340,H=170,L=4,R=8,T=14,B=22,x=k=>L+k/(ms.length-1)*(W-L-R),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B),f=n=>n.toFixed(1);
-  const pk=P.reduce((b,p,k)=>p.card>P[b].card?k:b,0),ticks=ms.map((m,k)=>[m,k]).filter(([m,k])=>k===0||k===ms.length-1||m.endsWith('-01'));
+  const pk=P.reduce((b,p,k)=>p.card>P[b].card?k:b,0),ticks=ms.map((m,k)=>[m,k]).filter(([m,k])=>k===0||k===ms.length-1||m.endsWith('-01')&&k>2&&k<ms.length-3);
   const lst=P[P.length-1];
   return `<h2>Your plan to ${say(ms[ms.length-1],{month:'short',year:'numeric'})}</h2>
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-size:11px" role="img" aria-label="Planned cash, card balance and investments by month">
