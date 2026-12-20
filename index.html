@@ -295,7 +295,7 @@ function sortAcc(c,rupees){
   return [...S.accounts].sort((a,b)=>k(a)-k(b)||(uses[b.toLowerCase()]||0)-(uses[a.toLowerCase()]||0)||S.accounts.indexOf(a)-S.accounts.indexOf(b));
 }
 // Friends: the name is the start of the note, up to a comma, colon or dot.
-const palOf=d=>clean(String(d||'')).split(/[,:·.;(]| - /)[0].trim().replace(/^(to|from|for)\s+/i,'').split(/\s+/).slice(0,3).join(' ');
+const palOf=d=>clean(String(d||'')).split(/[,:·.;(]| - /)[0].trim().replace(/^(owed to|paid back to|to|from|for)\s+/i,'').split(/\s+/).slice(0,3).join(' ');
 function palNames(c){
   const n=new Map();
   for(const e of S.entries)if(PALCATS.includes(e.category)){const p=palOf(e.desc);if(p&&!n.has(p.toLowerCase()))n.set(p.toLowerCase(),p)}
@@ -305,7 +305,7 @@ function palNames(c){
 // What each friend owes you (lent minus paid back), and what you paid back to people you owe.
 function palBook(){
   const m=new Map();
-  for(const e of [...S.entries].reverse())if(PALCATS.includes(e.category)){const p=palOf(e.desc)||'Not named',k=p.toLowerCase(),x=m.get(k)||{name:p,lent:0,back:0,paid:0,last:''};
+  for(const e of [...S.entries].reverse())if(PALCATS.includes(e.category)){const p=palOf(e.desc)||'Not named',k=p.toLowerCase(),x=m.get(k)||{name:p,lent:0,back:0,paid:0,last:'',ms:new Set()};x.ms.add(e.date.slice(0,7));
     if(e.category===LEND)x.lent+=e.amount;else if(e.category===REPAID)x.back+=e.amount;else x.paid+=e.amount;x.last=e.date;m.set(k,x)}
   return [...m.values()];
 }
@@ -461,7 +461,7 @@ function drawMonth(){
   const ks=p=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===KASH&&e.date.startsWith(p)));
   $('kash').innerHTML=ks(month.slice(0,4))?`<h2>${KASH}</h2><div class="kp"><div><span class="n">${money(ks(month),0)}</span>This month</div><div><span class="n">${money(ks(month.slice(0,4)),0)}</span>In ${month.slice(0,4)}</div></div>`:'';
   $('bills').innerHTML=drawBills();
-  const book=palBook().filter(x=>Math.abs(x.lent-x.back)>.5||x.paid);
+  const book=palBook().filter(x=>Math.abs(x.lent-x.back)>.5||x.paid&&x.ms.has(month));
   $('pal').innerHTML=book.length?'<h2>Friends</h2><div class="grp">'+book.map(x=>{const o=x.lent-x.back;
     return `<div class="pal"><span><span style="font-weight:600">${esc(x.name)}</span><small>${[x.lent?'Lent '+money(x.lent):'',x.back?'paid you back '+money(x.back):'',x.paid?'you paid back '+money(x.paid):''].filter(Boolean).join(', ')}</small></span><span class="n ${o>.5?'in':''}">${o>.5?money(o)+' to get back':o<-.5?money(-o)+' more than lent':x.paid&&!x.lent?'Paid '+money(x.paid):'Settled'}</span></div>`}).join('')+'</div>':'';
   $('kp').innerHTML=S.open.map(x=>`<div><span class="n">${money(x[1],0)}</span>${esc(x[0])}</div>`).join('');
@@ -621,15 +621,17 @@ function inOutChart(first,last,sel){
   const ms=[];for(let d=new Date(+first.slice(0,4),+first.slice(5)-1,1);iso(d).slice(0,7)<=last;d.setMonth(d.getMonth()+1))ms.push(iso(d).slice(0,7));
   const fl=ms.map(monthFlow);if(ms.length<2||!fl.some(Boolean))return '';
   const top=Math.max(1,...fl.map(x=>x?Math.max(x.i,x.o):0)),CW=30,H=150,T=8,B=30,W=ms.length*CW+4,y=v=>T+(1-v/top)*(H-T-B),f=n=>n.toFixed(1);
-  const g=ms.map((m,k)=>{const x=fl[k],X=2+k*CW,op=x&&x.plan?' opacity:.45;':'',on=m===sel;
+  const now=iso(new Date()).slice(0,7),fk=ms.findIndex(m=>m>now);
+  const g=ms.map((m,k)=>{const x=fl[k],X=2+k*CW,op=x&&x.plan?'fill-opacity:.22;stroke-dasharray:2.500 2;stroke-width:1.200;':'',on=m===sel;
     return `<g data-goto="${m}" style="cursor:pointer"><rect x="${X}" y="0" width="${CW}" height="${H}" rx="6" style="fill:${on?'var(--fill)':'transparent'}"/>`+
-     (x?`<rect x="${X+5}" y="${f(y(x.i))}" width="9" height="${f(H-B-y(x.i))}" rx="2" style="fill:var(--in);${op}"/><rect x="${X+16}" y="${f(y(x.o))}" width="9" height="${f(H-B-y(x.o))}" rx="2" style="fill:var(--out);${op}"/>`:'')+
+     (x?`<rect x="${X+5}" y="${f(y(x.i))}" width="9" height="${f(H-B-y(x.i))}" rx="2" style="fill:var(--in);${op?op+'stroke:var(--in)':''}"/><rect x="${X+16}" y="${f(y(x.o))}" width="9" height="${f(H-B-y(x.o))}" rx="2" style="fill:var(--out);${op?op+'stroke:var(--out)':''}"/>`:'')+
      `<text x="${X+CW/2}" y="${H-15}" text-anchor="middle" style="fill:var(${on?'--ink':'--soft'});${on?'font-weight:700':''}">${say(m,{month:'short'}).slice(0,1)}</text>`+
-     (m.endsWith('-01')||k===0?`<text x="${X+2}" y="${H-2}" style="fill:var(--soft)">${m.slice(0,4)}</text>`:'')+'</g>'}).join('');
-  const s=monthFlow(sel);
+     (m.endsWith('-01')||k===0?`<text x="${X+2}" y="${H-2}" style="fill:var(--soft)">${m.slice(0,4)}</text>`:'')+'</g>'}).join('')+
+   (fk>0?`<line x1="${2+fk*CW}" x2="${2+fk*CW}" y1="0" y2="${H-B}" style="stroke:var(--soft)" stroke-dasharray="3 3"/><text x="${2+fk*CW+4}" y="10" style="fill:var(--soft)">Plan</text>`:'');
+  const s=monthFlow(sel),cur=sel===now,salIn=cur&&S.entries.some(e=>e.date.startsWith(sel)&&e.category==='Salary'),plSal=((S.plan||{})[sel]||{}).salary||0,d=s?s.i-s.o:0;
   return `<h2>Money in and out by month</h2><div class="hs" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;font-size:11px" role="img" aria-label="Money in and out each month from ${mshort(ms[0])} to ${mshort(ms[ms.length-1])}">${g}</svg></div>
   <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:var(--in)">■</b> In</span><span><b style="color:var(--out)">■</b> Out</span></p>
-  ${s?`<p class="hint">${say(sel,{month:'long',year:'numeric'})}${s.plan?' (planned)':''}: <span class="in">+${money(s.i,0)}</span> in, <span class="out">−${money(s.o,0)}</span> out, ${s.i>=s.o?'<span class="in">+':'<span class="out">−'}${money(Math.abs(s.i-s.o),0)}</span> left over.</p>`:''}`;
+  ${s?`<p class="hint">${say(sel,{month:'long',year:'numeric'})}${s.plan?' (planned)':cur?' so far':''}: <span class="in">+${money(s.i,0)}</span> in, <span class="out">−${money(s.o,0)}</span> out. ${d>=0?`<span class="in">${money(d,0)}</span> more came in than went out.`:cur&&!salIn&&plSal?`${money(-d,0)} more has gone out than came in so far, because your salary (${money(plSal,0)} in the plan) isn't logged yet.`:`<span class="out">${money(-d,0)}</span> more went out than came in.`}</p>`:''}`;
 }
 const WCOL={'Daily living':'var(--bar)','Home and phone':'light-dark(#0f7d84,#5fd0d6)','Family and personal':'light-dark(#b3456b,#f08bb0)','Other and one-offs':'color-mix(in srgb,var(--soft) 70%,var(--bg))','Family support':'light-dark(#4b55c9,#a3aaf5)','Bills and trips':'var(--mv)',Investing:'var(--in)',Kashmir:'light-dark(#a8690f,#e7b35a)',Friends:'light-dark(#7d4fb0,#c4a3ef)','Claims and watches':'var(--soft)','Loan EMI':'var(--mv)','Planned items':'light-dark(#a8690f,#e7b35a)'};
 function whereChart(m){
@@ -660,18 +662,20 @@ function planChart(){
   const ms=Object.keys(S.plan||{}).sort();if(ms.length<2)return '';
   const P=ms.map(m=>S.plan[m]),ser=[['cash','Cash','var(--in)'],['card','Card balance','var(--out)'],['worth','Investments','var(--mv)']];
   const all=P.flatMap(p=>[p.cash,p.card,p.worth]),lo=Math.min(0,...all),hi=Math.max(1,...all)*1.08;
-  const W=340,H=170,L=4,R=8,T=14,B=22,x=k=>L+k/(ms.length-1)*(W-L-R),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B),f=n=>n.toFixed(1);
-  const pk=P.reduce((b,p,k)=>p.card>P[b].card?k:b,0),ticks=ms.map((m,k)=>[m,k]).filter(([m,k])=>k===0||k===ms.length-1||m.endsWith('-01')&&k>2&&k<ms.length-3);
+  const W=340,H=180,L=10,R=34,T=16,B=22,x=k=>L+k/(ms.length-1)*(W-L-R),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B),f=n=>n.toFixed(1);
+  const pk=P.reduce((b,p,k)=>p.card>P[b].card?k:b,0),ticks=ms.map((m,k)=>[m,k]).filter(([m,k])=>k===0||k===ms.length-1||/-(01|07)$/.test(m)&&k>2&&k<ms.length-3);
+  const step=[5e3,1e4,2e4,25e3,5e4].find(v=>(hi-lo)/v<=4)||1e5,grid=[];for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)grid.push(v);
+  const kn=Math.max(0,ms.indexOf(iso(new Date()).slice(0,7))),seg=(k,a,b)=>P.slice(a,b+1).map((p,i)=>f(x(a+i))+','+f(y(p[k]))).join(' ');
   const lst=P[P.length-1],nowM=iso(new Date()).slice(0,7),ki=ms.indexOf(nowM),act=(S.balances||[]).filter(b=>b.kind==='card').reduce((a,b)=>a+b.shown,0),pc=ki>=0?P[ki].card:0;
   return `<h2>Your plan to ${say(ms[ms.length-1],{month:'short',year:'numeric'})}</h2>
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-size:11px" role="img" aria-label="Planned cash, card balance and investments by month">
-   <line x1="${L}" x2="${W-R}" y1="${f(y(0))}" y2="${f(y(0))}" style="stroke:var(--line)"/>
-   ${ser.map(([k,,c])=>`<polyline points="${P.map((p,i)=>f(x(i))+','+f(y(p[k]))).join(' ')}" fill="none" style="stroke:${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
+   ${grid.map(v=>`<line x1="${L}" x2="${W-R}" y1="${f(y(v))}" y2="${f(y(v))}" style="stroke:var(--line)"${v?' stroke-dasharray="2 3"':''}/><text x="${W-R+4}" y="${f(y(v)+4)}" style="fill:var(--soft)">${v?Math.round(v/1000)+'k':'0'}</text>`).join('')}
+   ${ser.map(([k,,c])=>(kn>0?`<polyline points="${seg(k,0,kn)}" fill="none" style="stroke:${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`:'')+`<polyline points="${seg(k,kn,ms.length-1)}" fill="none" style="stroke:${c};opacity:.85" stroke-width="2" stroke-dasharray="4 3" stroke-linejoin="round"/>`).join('')}
    ${P[pk].card>0?`<circle cx="${f(x(pk))}" cy="${f(y(P[pk].card))}" r="4" style="fill:var(--out)"/><text x="${f(Math.min(x(pk)+6,W-80))}" y="${f(Math.max(T,y(P[pk].card)-7))}" style="fill:var(--ink);font-weight:700">${money(P[pk].card,0)} in ${mshort(ms[pk])}</text>`:''}
    ${ki>=0?`<circle cx="${f(x(ki))}" cy="${f(y(act))}" r="5" style="fill:var(--bg);stroke:var(--out)" stroke-width="2.5"/>`:''}
    ${ticks.map(([m,k])=>`<text x="${f(x(k))}" y="${H-6}" text-anchor="${k===0?'start':k===ms.length-1?'end':'middle'}" style="fill:var(--soft)">${mshort(m)}</text>`).join('')}
   </svg>
-  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap">${ser.map(([,n,c])=>`<span><b style="color:${c}">━</b> ${n}</span>`).join('')}${ki>=0?'<span><b style="color:var(--out)">○</b> Cards today</span>':''}</p>
+  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap">${ser.map(([,n,c])=>`<span><b style="color:${c}">┅</b> ${n}</span>`).join('')}${ki>=0?'<span><b style="color:var(--out)">○</b> Cards today</span>':''}</p>
   ${ki>=0?`<p class="hint">Your cards owe ${money(act,0)} today. The plan has them at ${money(pc,0)} by the end of ${say(nowM,{month:'long'})}, after salary.</p>`:''}
   <p class="hint">By ${say(ms[ms.length-1],{month:'long',year:'numeric'})} the plan has ${money(lst.cash,0)} SAR cash, ${money(lst.card,0)} on cards and ${money(lst.worth,0)} invested. Card debt peaks at ${money(P[pk].card,0)} in ${say(ms[pk],{month:'long',year:'numeric'})}.</p>`;
 }
@@ -693,7 +697,7 @@ function paceChart(per,tot,upto,days){
    <polygon points="${area}" style="fill:${col};opacity:.12"/>
    <polyline points="${line}" fill="none" style="stroke:${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
    <circle cx="${f(x(upto))}" cy="${f(ly)}" r="4" style="fill:${col}"/>
-   <text x="${f(lx+6)}" y="${f(Math.max(T+8,ly-8))}" style="fill:var(--ink);font-weight:700">${money(spent,0)}</text>
+   <text x="${f(lx+6)}" y="${f(diff>0?Math.max(T+8,ly-8):Math.min(H-B-4,ly+16))}" style="fill:var(--ink);font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">${money(spent,0)}</text>
    ${ticks.map(t=>`<text x="${f(x(t))}" y="${H-6}" text-anchor="middle" style="fill:var(--soft)">${t}</text>`).join('')}
   </svg>
   <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:${col}">━</b> Spent</span><span><b style="color:var(--soft)">┅</b> Budget pace</span></p>
