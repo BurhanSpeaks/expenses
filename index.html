@@ -266,12 +266,12 @@ const KASH='Money to Kashmir';
 const DIR={Expense:'out',Income:'in',Transfer:'mv'},SIGN={Expense:'−',Income:'+',Transfer:'⇄'};
 const NOTES={'Account transfer':'Moves money between your own accounts. Not counted as spending.','Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Investment':'Counts when you buy. To use dollars already in IBKR, choose IBKR under Paid with.','IBKR transfer':'Moves money to your IBKR account. It counts as invested only when you buy something with it.','Card payment':'A transfer is not counted as spending, because the purchases already were.','Lent to friend':'Not counted as spending. It shows under Friends on the Month screen until they pay you back.','Friend repaid':'Not counted as income. It comes off what that friend owes you.','Debt repayment':'Money you pay back to someone you owe. Use the same name each time.'};
 const GIFT='M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9C8 9 7 4 9.500 4S12 7 12 9c0-2 0-5 2.500-5S16 9 12 9',PALS='M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 6M18 15c2 .8 3.500 2.500 3.500 5',WATCH='M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM9 7.500L10 3h4l1 4.500M9 16.500L10 21h4l1-4.500M12 10v2l1.500 1',CASE='M3 8h18v12H3zM9 8V5h6v3M3 13h18',CARD='M3 6h18v12H3zM3 10h18',BANK='M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18',CASH='M3 7h18v10H3zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 12h.01M18 12h.01';
-const ICON={'Money to Kashmir':'M21 3L10 14M21 3l-7 18-4-7-7-4z','Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'Account transfer':'M4 8h14l-3-3M20 16H6l3 3','IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
+const ICON={'Gifts':'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.500-3-5-3-5-1s3 1 5 1zM12 7c1.500-3 5-3 5-1s-3 1-5 1z','Fines':'M12 3l10 18H2zM12 10v5M12 18h.01','Money to Kashmir':'M21 3L10 14M21 3l-7 18-4-7-7-4z','Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'Account transfer':'M4 8h14l-3-3M20 16H6l3 3','IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
 const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const icon=c=>{const k=ICON[c]?c:c==='India SIP'?'Investment':'';return k&&ICON[k]?svg(ICON[k]):esc(CN(c).slice(0,1))};
 const SHORT={'Work expense (claimable)':'Work expense','Debt repayment':'Paying back'};
 const CN=c=>KSH(SHORT[c]||c);
-const SUBS=[['Daily living',['Groceries','Dining out','Fuel and transport']],['Home and phone',['Utilities','Phone']],['Family and personal',['Hina','Amna','Burhan','Shopping','Personal care','Health','Entertainment']],['Other and one-offs',['Other']]];
+const SUBS=[['Daily living',['Groceries','Dining out','Fuel and transport']],['Home and phone',['Utilities','Phone']],['Family and personal',['Hina','Amna','Burhan','Gifts','Shopping','Personal care','Health','Entertainment']],['Other and one-offs',['Fines','Other']]];
 const subOf=c=>(SUBS.find(x=>x[1].includes(c))||SUBS[3])[0];
 
 // banknote engraving: one wavy ring, repeated with a small turn and scale
@@ -359,9 +359,12 @@ function drawAdd(){
   const l=S.categories.filter(x=>typeOf(x)===t&&(t!=='Expense'||groupOf(x)===group));
   if(t==='Expense'&&group==='Everyday'){const o=S.living.map(x=>x[0]);l.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}
   $('cats').style.marginTop=t==='Expense'?'':'24px';$('cats').hidden=t==='Transfer'||t==='Expense'&&group===KASH;
+  if(t==='Expense'&&group==='Everyday')l.sort((a,b)=>SUBS.findIndex(s=>s[0]===subOf(a))-SUBS.findIndex(s=>s[0]===subOf(b)));
+  let lastSub='';
   $('cats').innerHTML=l.map(x=>{const b=S.full&&t==='Expense'&&S.living.find(y=>y[0]===x),u=b&&b[1]?spent(x,m)/b[1]:0;
+    const hd=t==='Expense'&&group==='Everyday'&&subOf(x)!==lastSub?`<p style="grid-column:1/-1;margin:${lastSub?'6px':'0'} 0 -6px;font-size:13px;font-weight:600;color:var(--soft)">${lastSub=subOf(x)}</p>`:'';
     const ring=b?`<svg class="r" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" stroke="var(--line)"/>${u?`<circle cx="30" cy="30" r="28" stroke="var(--${u>1?'out':'bar'})" pathLength="100" stroke-dasharray="${Math.min(100,u*100)} 100"/>`:''}</svg>`:'';
-    return `<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(CN(x))}</button>`}).join('');
+    return hd+`<button data-v="${esc(x)}" ${on(x,c)}><span class="ic">${ring}${icon(x)}</span>${esc(CN(x))}</button>`}).join('');
   $('catnote').hidden=true;
   $('acch').textContent=t==='Income'?'Received in':t==='Transfer'?'From':'Paid with';
   const acc=sortAcc(c,f.cur==='INR');
@@ -427,7 +430,7 @@ const key=()=>[amount(),f.cur,f.category,dateOf()].join('|');
 function drawMonth(){
   const now=iso(new Date()).slice(0,7),tot=S.living.reduce((t,l)=>t+l[1],0),use=S.living.reduce((t,l)=>t+spent(l[0],month),0),left=tot-use;
   const [y,mm]=month.split('-').map(Number),days=new Date(y,mm,0).getDate(),day=new Date().getDate(),cur=month===now,pace=cur?day/days*100:null;
-  const es=S.entries.filter(e=>e.date.startsWith(month)),o=sum(es.filter(spend)),inn=sum(es.filter(earn));
+  const es=S.entries.filter(e=>e.date.startsWith(month)),o=sum(es.filter(spend)),inn=sum(es.filter(earn)),sal=sum(es.filter(e=>earn(e)&&/^(Salary|Allowance|Bonus)$/.test(e.category)));
   // Months run from the first month with entries to the last month on the Plan tab. Later months show the plan.
   const first=S.entries.reduce((a,e)=>e.date.slice(0,7)<a?e.date.slice(0,7):a,now),last=Object.keys(S.plan||{}).sort().pop()||now,fut=month>now,pl=(S.plan||{})[month];
   const bar=(s,b,p=pace)=>`<span class="bar${s>b+.5?' over':''}" style="display:block"><i style="width:${b?Math.min(100,s/b*100):s?100:0}%"></i>${p===null?'':`<b style="left:${pace}%"></b>`}</span>`;
@@ -436,7 +439,7 @@ function drawMonth(){
    :`<p class="n big">${money(Math.abs(left),0)}</p><p style="margin-bottom:14px">SAR ${left<-.5?'over':'left of'} ${money(tot,0)}</p>${bar(use,tot)}<p class="hint">${cur&&left>0?`${money(left/(days-day+1),0)} a day for ${days-day+1} days`:''}</p>`}`;
   const pi=(S.planned||[]).filter(p=>p.month===month),pin=fut&&pl?pl.salary+pi.filter(p=>p.amount>0).reduce((t,p)=>t+p.amount,0):0,pout=fut&&pl?pl.loan+pl.living+pl.invest-pi.filter(p=>p.amount<0).reduce((t,p)=>t+p.amount,0):0;
   $('flow').innerHTML=fut?(pl?`<div data-dir="out">Planned out<span class="n">−${money(pout,0)}</span></div><div data-dir="in">Planned in<span class="n">+${money(pin,0)}</span></div>`:'')
-   :`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span></div>`;
+   :`<div data-dir="out">Money out<span class="n">−${money(o,0)}</span></div><div data-dir="in">Money in<span class="n">+${money(inn,0)}</span>${inn?`<small style="display:block;font-size:13px;margin-top:2px;color:var(--soft)">${money(sal,0)} salary${inn-sal>.5?` · ${money(inn-sal,0)} other`:''}</small>`:''}</div>`;
   const per=Array.from({length:days},(_,i)=>sum(es.filter(e=>e.type==='Expense'&&groupOf(e.category)==='Everyday'&&+e.date.slice(8)===i+1))),mx=Math.max(...per);
   const d=dayOn||(cur?day:per.indexOf(mx)+1);
   $('pace').innerHTML=fut?'':paceChart(per,tot,cur?day:days,days);
@@ -451,7 +454,10 @@ function drawMonth(){
   $('bars').innerHTML=SUBS.map(([n])=>{const ls=S.living.filter(l=>subOf(l[0])===n);if(!ls.length)return '';const sb=ls.reduce((a,l)=>a+l[1],0),ss=ls.reduce((a,l)=>a+spent(l[0],month),0);
     return `<p class="ln" style="margin:16px 4px 8px;font-weight:600"><span>${n}</span><span><span class="n${ss>sb+.5?' out':''}">${money(ss,0)}</span> <span style="color:var(--soft);font-weight:400">of ${money(sb,0)}</span></span></p><div class="grp">${ls.map(l=>row(l,pace)).join('')}</div>`}).join('');
   const fx=S.fixed.filter(l=>l[1]||spent(l[0],month));
-  $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2><div class="grp">'+fx.map(l=>row(l,null)).join('')+'</div>':'';
+  const yearly=([c])=>{const pd=sum(S.entries.filter(e=>e.type==='Expense'&&e.category===c&&e.date.startsWith(month))),nx=(S.planned||[]).filter(p=>p.amount<0&&new RegExp('\\b'+c+'\\b','i').test(p.name)&&p.month>=month).sort((a,b)=>a.month<b.month?-1:1)[0];
+    return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span class="ic">${icon(c)}</span><span><span class="ln"><span>${esc(CN(c))}</span><span class="n">${pd?money(pd,0)+' paid':nx?money(-nx.amount,0):''}</span></span><small>${pd?'Paid this month':nx?'Paid yearly · due '+say(nx.month,{month:'long',year:'numeric'}):'Paid yearly'}</small></span></button>`+
+     (open===c?`<div class="sub">${es.filter(e=>e.category===c&&e.type==='Expense').map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(KSH(e.desc.trim())||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing this month</span>'}</div>`:'')};
+  $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2><div class="grp">'+fx.map(l=>l[0]==='Rent'?yearly(l):row(l,null)).join('')+'</div>':'';
   const ks=p=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===KASH&&e.date.startsWith(p)));
   $('kash').innerHTML=ks(month.slice(0,4))?`<h2>${KASH}</h2><div class="kp"><div><span class="n">${money(ks(month),0)}</span>This month</div><div><span class="n">${money(ks(month.slice(0,4)),0)}</span>In ${month.slice(0,4)}</div></div>`:'';
   $('bills').innerHTML=drawBills();
@@ -656,15 +662,17 @@ function planChart(){
   const all=P.flatMap(p=>[p.cash,p.card,p.worth]),lo=Math.min(0,...all),hi=Math.max(1,...all)*1.08;
   const W=340,H=170,L=4,R=8,T=14,B=22,x=k=>L+k/(ms.length-1)*(W-L-R),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B),f=n=>n.toFixed(1);
   const pk=P.reduce((b,p,k)=>p.card>P[b].card?k:b,0),ticks=ms.map((m,k)=>[m,k]).filter(([m,k])=>k===0||k===ms.length-1||m.endsWith('-01')&&k>2&&k<ms.length-3);
-  const lst=P[P.length-1];
+  const lst=P[P.length-1],nowM=iso(new Date()).slice(0,7),ki=ms.indexOf(nowM),act=(S.balances||[]).filter(b=>b.kind==='card').reduce((a,b)=>a+b.shown,0),pc=ki>=0?P[ki].card:0;
   return `<h2>Your plan to ${say(ms[ms.length-1],{month:'short',year:'numeric'})}</h2>
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-size:11px" role="img" aria-label="Planned cash, card balance and investments by month">
    <line x1="${L}" x2="${W-R}" y1="${f(y(0))}" y2="${f(y(0))}" style="stroke:var(--line)"/>
    ${ser.map(([k,,c])=>`<polyline points="${P.map((p,i)=>f(x(i))+','+f(y(p[k]))).join(' ')}" fill="none" style="stroke:${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
    ${P[pk].card>0?`<circle cx="${f(x(pk))}" cy="${f(y(P[pk].card))}" r="4" style="fill:var(--out)"/><text x="${f(Math.min(x(pk)+6,W-80))}" y="${f(Math.max(T,y(P[pk].card)-7))}" style="fill:var(--ink);font-weight:700">${money(P[pk].card,0)} in ${mshort(ms[pk])}</text>`:''}
+   ${ki>=0?`<circle cx="${f(x(ki))}" cy="${f(y(act))}" r="5" style="fill:var(--bg);stroke:var(--out)" stroke-width="2.5"/>`:''}
    ${ticks.map(([m,k])=>`<text x="${f(x(k))}" y="${H-6}" text-anchor="${k===0?'start':k===ms.length-1?'end':'middle'}" style="fill:var(--soft)">${mshort(m)}</text>`).join('')}
   </svg>
-  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap">${ser.map(([,n,c])=>`<span><b style="color:${c}">━</b> ${n}</span>`).join('')}</p>
+  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap">${ser.map(([,n,c])=>`<span><b style="color:${c}">━</b> ${n}</span>`).join('')}${ki>=0?'<span><b style="color:var(--out)">○</b> Cards today</span>':''}</p>
+  ${ki>=0?`<p class="hint">Your cards owe ${money(act,0)} today. The plan has them at ${money(pc,0)} by the end of ${say(nowM,{month:'long'})}, after salary.</p>`:''}
   <p class="hint">By ${say(ms[ms.length-1],{month:'long',year:'numeric'})} the plan has ${money(lst.cash,0)} SAR cash, ${money(lst.card,0)} on cards and ${money(lst.worth,0)} invested. Card debt peaks at ${money(P[pk].card,0)} in ${say(ms[pk],{month:'long',year:'numeric'})}.</p>`;
 }
 // Everyday spending through the month, added up day by day, against the budget spread evenly over the month.
