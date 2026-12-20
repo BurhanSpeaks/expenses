@@ -496,7 +496,8 @@ function drawBills(){
       const all=S.entries.filter(e=>e.category==='Card payment'&&toOf(e).toLowerCase()===b.to.toLowerCase()),hit=cy?win(all,cy.prev,cy.next):all.filter(e=>e.date.startsWith(month));
       const pd=hit.reduce((t,e)=>t+inr(e,u),0),mm=cy?cy.next.slice(0,7):month,marked=marks(mm).includes(key);
       if(!(cur&&owed>=1)&&!pd&&!marked)continue;
-      const auto=cur?owed<1||pd>0&&pd>=(owed+pd)*.97:true;
+      const lp=hit[0],later=lp?S.entries.filter(e=>e.account.toLowerCase()===b.to.toLowerCase()&&e.type!=='Income'&&(lp.t&&e.t?e.t>lp.t:e.date>lp.date)).reduce((t,e)=>t+inr(e,u),0):0,owedAt=Math.max(0,owed-later);
+      const auto=cur?owed<1||pd>0&&pd>=(owedAt+pd)*.97:true;
       billList.push({b,key,mm,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,auto,marked:!auto&&marked,last:hit[0]&&hit[0].date,due:cy&&cy.next,next:cy&&cy.after});
     }else if(b.amount){
       const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||hasWord(e.desc,b.match)));
