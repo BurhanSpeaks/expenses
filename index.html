@@ -619,21 +619,26 @@ function inOutChart(first,last,sel){
      (m.endsWith('-01')||k===0?`<text x="${X+2}" y="${H-2}" style="fill:var(--soft)">${m.slice(0,4)}</text>`:'')+'</g>'}).join('');
   const s=monthFlow(sel);
   return `<h2>Money in and out by month</h2><div class="hs" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;font-size:11px" role="img" aria-label="Money in and out each month from ${mshort(ms[0])} to ${mshort(ms[ms.length-1])}">${g}</svg></div>
-  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:var(--in)">■</b> In</span><span><b style="color:var(--out)">■</b> Out</span><span>Faded bars are your plan</span></p>
+  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:var(--in)">■</b> In</span><span><b style="color:var(--out)">■</b> Out</span></p>
   ${s?`<p class="hint">${say(sel,{month:'long',year:'numeric'})}${s.plan?' (planned)':''}: <span class="in">+${money(s.i,0)}</span> in, <span class="out">−${money(s.o,0)}</span> out, ${s.i>=s.o?'<span class="in">+':'<span class="out">−'}${money(Math.abs(s.i-s.o),0)}</span> left over.</p>`:''}`;
 }
 const WCOL={Everyday:'var(--bar)','Bills and trips':'var(--mv)',Investing:'var(--in)',Kashmir:'light-dark(#a8690f,#e7b35a)',Friends:'light-dark(#7d4fb0,#c4a3ef)','Claims and watches':'var(--soft)','Loan EMI':'var(--mv)','Planned items':'light-dark(#a8690f,#e7b35a)'};
 function whereChart(m){
-  const now=iso(new Date()).slice(0,7);let parts=[];
-  if(m<=now){const es=S.entries.filter(e=>e.date.startsWith(m)&&spend(e)),t={};
-    for(const e of es){const g=/^(Investment|India SIP)$/.test(e.category)?'Investing':groupOf(e.category);t[g]=(t[g]||0)+e.amount}
-    parts=['Everyday','Bills and trips','Investing',KASH,'Friends','Claims and watches'].filter(g=>t[g]>0).map(g=>[g===KASH?'Kashmir':g,t[g]]);
-  }else{const pl=(S.plan||{})[m];if(!pl)return '';const pi=-(S.planned||[]).filter(p=>p.month===m&&p.amount<0).reduce((a,p)=>a+p.amount,0);
-    parts=[['Everyday',pl.living],['Loan EMI',pl.loan],['Investing',pl.invest],['Planned items',pi]].filter(x=>x[1]>0)}
-  const tot=parts.reduce((a,x)=>a+x[1],0);if(!tot)return '';
+  const now=iso(new Date()).slice(0,7),grp={};
+  const add=(g,c,v)=>{if(!(v>0))return;const x=grp[g]||(grp[g]={t:0,c:{}});x.t+=v;x.c[c]=(x.c[c]||0)+v};
+  if(m<=now){for(const e of S.entries.filter(e=>e.date.startsWith(m)&&spend(e))){const g=/^(Investment|India SIP)$/.test(e.category)?'Investing':groupOf(e.category);add(g===KASH?'Kashmir':g,e.category===KASH?'Sent home':KSH(e.category),e.amount)}}
+  else{const pl=(S.plan||{})[m];if(!pl)return '';
+    const lt=S.living.reduce((a,l)=>a+l[1],0)||1;for(const[c,v]of S.living)add('Everyday',c,pl.living*v/lt);
+    add('Loan EMI','Loan EMI',pl.loan);add('Investing','Monthly investing',pl.invest);
+    for(const p of (S.planned||[]).filter(p=>p.month===m&&p.amount<0))add('Planned items',KSH(p.name),-p.amount)}
+  const order=['Everyday','Bills and trips','Loan EMI','Investing','Kashmir','Friends','Claims and watches','Planned items'];
+  const gs=order.filter(g=>grp[g]),tot=gs.reduce((a,g)=>a+grp[g].t,0);if(!tot)return '';
+  const col=g=>WCOL[g]||'var(--soft)',pc=v=>Math.round(v/tot*100)+'%';
   return `<h2 class="ln"><span>Where the money went</span><span class="n">${money(tot,0)} SAR${m>now?' planned':''}</span></h2>
-  <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:2px 0 10px">${parts.map(x=>`<i style="flex:${x[1]};background:${WCOL[x[0]]||'var(--soft)'}"></i>`).join('')}</div>
-  <div class="grp">${parts.map(x=>`<div class="ln" style="padding:9px 0"><span><b style="color:${WCOL[x[0]]||'var(--soft)'}">■</b> ${esc(x[0])}</span><span><span class="n">${money(x[1],0)}</span> <span style="color:var(--soft)">${Math.round(x[1]/tot*100)}%</span></span></div>`).join('')}</div>`;
+  <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:2px 0 10px">${gs.map(g=>`<i style="flex:${grp[g].t};background:${col(g)}"></i>`).join('')}</div>
+  <div class="grp">${gs.map((g,k)=>{const cs=Object.entries(grp[g].c).sort((a,b)=>b[1]-a[1]),one=cs.length===1&&(cs[0][0]===g||m>now);
+    return `<div style="padding:10px 0${k?';border-top:1px solid var(--line)':''}"><div class="ln"><span style="font-weight:600"><b style="color:${col(g)}">■</b> ${esc(g)}</span><span><span class="n">${money(grp[g].t,0)}</span> <span style="color:var(--soft)">${pc(grp[g].t)}</span></span></div>`+
+    (one?'':cs.map(([c,v])=>`<div class="ln" style="padding:5px 0 0 22px;font-size:15px"><span style="color:var(--soft)">${esc(c)}</span><span class="n">${money(v,0)}</span></div>`).join(''))+'</div>'}).join('')}</div>`;
 }
 function cardChart(){
   const cs=(S.balances||[]).filter(b=>/card/.test(b.kind)&&b.limit>0).map(b=>{const inr=b.kind==='inrcard',owed=inr?b.fields[0].value:b.shown;return{name:KSH(b.label),owed,limit:b.limit,u:inr?' INR':'',p:Math.max(0,Math.min(1,owed/b.limit)),sar:inr?owed/(S.rate||1):owed,lsar:inr?b.limit/(S.rate||1):b.limit}});
