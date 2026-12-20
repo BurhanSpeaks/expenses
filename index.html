@@ -176,7 +176,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 select.dd{border:0;background:none;color:var(--d);font:inherit;font-size:14px;font-weight:600;padding:0;margin-left:4px;text-decoration:underline}
 .pal{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}.pal small{display:block;color:var(--soft);font-size:14px}
 </style>
-<section id="v-month" hidden><div class="flow" id="flow"></div><div id="bills"></div><div id="pace"></div><div id="daily"></div><h2>Everyday budget</h2><div id="bars"></div><div id="fixed"></div><div id="kash"></div><div id="pal"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
+<section id="v-month" hidden><div class="flow" id="flow"></div><div id="bills"></div><div id="pace"></div><div id="where"></div><div id="inout"></div><div id="daily"></div><h2>Everyday budget</h2><div id="bars"></div><div id="fixed"></div><div id="kash"></div><div id="pal"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
 
 <style>
 .day{font-weight:700;margin:26px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line)}.day .n{font-size:15px;color:var(--soft)}
@@ -197,7 +197,7 @@ h2.ln .n{font-size:15px;color:var(--soft);font-weight:600}
 .chk{font-size:13px;color:var(--soft);padding:8px 0;border-top:2px dashed var(--line)}
 .bed .row2{display:flex;gap:8px;margin-top:14px}.bed .row2 .go{margin:0;flex:1}.bed .row2 button[type=button]{min-height:52px;padding:0 18px;border-radius:14px;background:var(--fill);font-weight:600}
 </style>
-<section id="v-bal" hidden><div id="bals"></div></section>
+<section id="v-bal" hidden><div id="planc"></div><div id="cardlim"></div><div id="bals"></div></section>
 <section id="v-list" hidden>
   <input class="fld" id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search entries" style="margin-top:18px">
   <div id="entries"></div>
@@ -438,6 +438,9 @@ function drawMonth(){
   const per=Array.from({length:days},(_,i)=>sum(es.filter(e=>e.type==='Expense'&&groupOf(e.category)==='Everyday'&&+e.date.slice(8)===i+1))),mx=Math.max(...per);
   const d=dayOn||(cur?day:per.indexOf(mx)+1);
   $('pace').innerHTML=fut?'':paceChart(per,tot,cur?day:days,days);
+  $('where').innerHTML=whereChart(month);
+  $('inout').innerHTML=inOutChart(first,last>now?last:now,month);
+  {const hs=$('inout').querySelector('.hs'),g=hs&&hs.querySelector(`[data-goto="${month}"]`);if(g)hs.scrollLeft=Math.max(0,+g.firstChild.getAttribute('x')-hs.clientWidth/2+15)}
   $('daily').innerHTML=mx?`<h2>Everyday spending by day</h2><p class="ln" style="margin-bottom:10px"><span>${say(month+'-'+String(d).padStart(2,'0'),{weekday:'long',day:'numeric',month:'long'})}</span><span class="n">${money(per[d-1]||0)}</span></p>
    <div class="days">${per.map((v,i)=>`<button data-d="${i+1}" ${on(i+1,d)} aria-label="${i+1}: ${money(v)}"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i></button>`).join('')}</div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span>29</span></div>`:'';
   const row=([c,b],p)=>{const s=spent(c,month),l=es.filter(e=>e.category===c&&e.type==='Expense');
@@ -597,6 +600,65 @@ function txList(b){
   if(!line&&since)h+=`<p class="chk">Balance set ${short(sd)}</p>`;
   return h+(es.length>40?'<p class="note">Latest 40 shown</p>':'');
 }
+// ---- charts: money in and out by month, where the money went, cards against limits, the plan to 2028
+const mshort=m=>say(m,{month:'short'})+' '+m.slice(2,4);
+function monthFlow(m){
+  const now=iso(new Date()).slice(0,7);
+  if(m<=now){const es=S.entries.filter(e=>e.date.startsWith(m));return{i:sum(es.filter(earn)),o:sum(es.filter(spend)),plan:false}}
+  const pl=(S.plan||{})[m];if(!pl)return null;const pi=(S.planned||[]).filter(p=>p.month===m);
+  return{i:pl.salary+pi.filter(p=>p.amount>0).reduce((t,p)=>t+p.amount,0),o:pl.loan+pl.living+pl.invest-pi.filter(p=>p.amount<0).reduce((t,p)=>t+p.amount,0),plan:true};
+}
+function inOutChart(first,last,sel){
+  const ms=[];for(let d=new Date(+first.slice(0,4),+first.slice(5)-1,1);iso(d).slice(0,7)<=last;d.setMonth(d.getMonth()+1))ms.push(iso(d).slice(0,7));
+  const fl=ms.map(monthFlow);if(ms.length<2||!fl.some(Boolean))return '';
+  const top=Math.max(1,...fl.map(x=>x?Math.max(x.i,x.o):0)),CW=30,H=150,T=8,B=30,W=ms.length*CW+4,y=v=>T+(1-v/top)*(H-T-B),f=n=>n.toFixed(1);
+  const g=ms.map((m,k)=>{const x=fl[k],X=2+k*CW,op=x&&x.plan?' opacity:.45;':'',on=m===sel;
+    return `<g data-goto="${m}" style="cursor:pointer"><rect x="${X}" y="0" width="${CW}" height="${H}" rx="6" style="fill:${on?'var(--fill)':'transparent'}"/>`+
+     (x?`<rect x="${X+5}" y="${f(y(x.i))}" width="9" height="${f(H-B-y(x.i))}" rx="2" style="fill:var(--in);${op}"/><rect x="${X+16}" y="${f(y(x.o))}" width="9" height="${f(H-B-y(x.o))}" rx="2" style="fill:var(--out);${op}"/>`:'')+
+     `<text x="${X+CW/2}" y="${H-15}" text-anchor="middle" style="fill:var(${on?'--ink':'--soft'});${on?'font-weight:700':''}">${say(m,{month:'short'}).slice(0,1)}</text>`+
+     (m.endsWith('-01')||k===0?`<text x="${X+2}" y="${H-2}" style="fill:var(--soft)">${m.slice(0,4)}</text>`:'')+'</g>'}).join('');
+  const s=monthFlow(sel);
+  return `<h2>Money in and out by month</h2><div class="hs" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;font-size:11px" role="img" aria-label="Money in and out each month from ${mshort(ms[0])} to ${mshort(ms[ms.length-1])}">${g}</svg></div>
+  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:var(--in)">■</b> In</span><span><b style="color:var(--out)">■</b> Out</span><span>Faded bars are your plan</span></p>
+  ${s?`<p class="hint">${say(sel,{month:'long',year:'numeric'})}${s.plan?' (planned)':''}: <span class="in">+${money(s.i,0)}</span> in, <span class="out">−${money(s.o,0)}</span> out, ${s.i>=s.o?'<span class="in">+':'<span class="out">−'}${money(Math.abs(s.i-s.o),0)}</span> left over.</p>`:''}`;
+}
+const WCOL={Everyday:'var(--bar)','Bills and trips':'var(--mv)',Investing:'var(--in)',Kashmir:'light-dark(#a8690f,#e7b35a)',Friends:'light-dark(#7d4fb0,#c4a3ef)','Claims and watches':'var(--soft)','Loan EMI':'var(--mv)','Planned items':'light-dark(#a8690f,#e7b35a)'};
+function whereChart(m){
+  const now=iso(new Date()).slice(0,7);let parts=[];
+  if(m<=now){const es=S.entries.filter(e=>e.date.startsWith(m)&&spend(e)),t={};
+    for(const e of es){const g=/^(Investment|India SIP)$/.test(e.category)?'Investing':groupOf(e.category);t[g]=(t[g]||0)+e.amount}
+    parts=['Everyday','Bills and trips','Investing',KASH,'Friends','Claims and watches'].filter(g=>t[g]>0).map(g=>[g===KASH?'Kashmir':g,t[g]]);
+  }else{const pl=(S.plan||{})[m];if(!pl)return '';const pi=-(S.planned||[]).filter(p=>p.month===m&&p.amount<0).reduce((a,p)=>a+p.amount,0);
+    parts=[['Everyday',pl.living],['Loan EMI',pl.loan],['Investing',pl.invest],['Planned items',pi]].filter(x=>x[1]>0)}
+  const tot=parts.reduce((a,x)=>a+x[1],0);if(!tot)return '';
+  return `<h2 class="ln"><span>Where the money went</span><span class="n">${money(tot,0)} SAR${m>now?' planned':''}</span></h2>
+  <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:2px 0 10px">${parts.map(x=>`<i style="flex:${x[1]};background:${WCOL[x[0]]||'var(--soft)'}"></i>`).join('')}</div>
+  <div class="grp">${parts.map(x=>`<div class="ln" style="padding:9px 0"><span><b style="color:${WCOL[x[0]]||'var(--soft)'}">■</b> ${esc(x[0])}</span><span><span class="n">${money(x[1],0)}</span> <span style="color:var(--soft)">${Math.round(x[1]/tot*100)}%</span></span></div>`).join('')}</div>`;
+}
+function cardChart(){
+  const cs=(S.balances||[]).filter(b=>/card/.test(b.kind)&&b.limit>0).map(b=>{const inr=b.kind==='inrcard',owed=inr?b.fields[0].value:b.shown;return{name:KSH(b.label),owed,limit:b.limit,u:inr?' INR':'',p:Math.max(0,Math.min(1,owed/b.limit)),sar:inr?owed/(S.rate||1):owed,lsar:inr?b.limit/(S.rate||1):b.limit}});
+  if(!cs.length)return '';
+  const o=cs.reduce((a,c)=>a+c.sar,0),l=cs.reduce((a,c)=>a+c.lsar,0),col=p=>p>=.75?'var(--out)':p>=.4?'light-dark(#a8690f,#e7b35a)':'var(--bar)';
+  return `<h2 class="ln"><span>Cards against their limits</span><span class="n">${Math.round(o/l*100)}% used</span></h2><div class="grp">${cs.sort((a,b)=>b.p-a.p).map(c=>`<div style="padding:9px 0"><div class="ln"><span style="font-weight:600">${esc(c.name)}</span><span><span class="n">${money(c.owed,0)}</span> <span style="color:var(--soft)">of ${money(c.limit,0)}${c.u}</span></span></div><span class="bar" style="display:block;margin-top:6px"><i style="width:${(c.p*100).toFixed(1)}%;background:${col(c.p)}"></i></span></div>`).join('')}</div>
+  <p class="hint">${money(o,0)} SAR owed across your cards, of ${money(l,0)} SAR in limits.</p>`;
+}
+function planChart(){
+  const ms=Object.keys(S.plan||{}).sort();if(ms.length<2)return '';
+  const P=ms.map(m=>S.plan[m]),ser=[['cash','Cash','var(--in)'],['card','Card balance','var(--out)'],['worth','Investments','var(--mv)']];
+  const all=P.flatMap(p=>[p.cash,p.card,p.worth]),lo=Math.min(0,...all),hi=Math.max(1,...all)*1.08;
+  const W=340,H=170,L=4,R=8,T=14,B=22,x=k=>L+k/(ms.length-1)*(W-L-R),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B),f=n=>n.toFixed(1);
+  const pk=P.reduce((b,p,k)=>p.card>P[b].card?k:b,0),ticks=ms.map((m,k)=>[m,k]).filter(([m,k])=>k===0||k===ms.length-1||m.endsWith('-01'));
+  const lst=P[P.length-1];
+  return `<h2>Your plan to ${say(ms[ms.length-1],{month:'short',year:'numeric'})}</h2>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-size:11px" role="img" aria-label="Planned cash, card balance and investments by month">
+   <line x1="${L}" x2="${W-R}" y1="${f(y(0))}" y2="${f(y(0))}" style="stroke:var(--line)"/>
+   ${ser.map(([k,,c])=>`<polyline points="${P.map((p,i)=>f(x(i))+','+f(y(p[k]))).join(' ')}" fill="none" style="stroke:${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
+   ${P[pk].card>0?`<circle cx="${f(x(pk))}" cy="${f(y(P[pk].card))}" r="4" style="fill:var(--out)"/><text x="${f(Math.min(x(pk)+6,W-80))}" y="${f(Math.max(T,y(P[pk].card)-7))}" style="fill:var(--ink);font-weight:700">${money(P[pk].card,0)} in ${mshort(ms[pk])}</text>`:''}
+   ${ticks.map(([m,k])=>`<text x="${f(x(k))}" y="${H-6}" text-anchor="${k===0?'start':k===ms.length-1?'end':'middle'}" style="fill:var(--soft)">${mshort(m)}</text>`).join('')}
+  </svg>
+  <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap">${ser.map(([,n,c])=>`<span><b style="color:${c}">━</b> ${n}</span>`).join('')}</p>
+  <p class="hint">By ${say(ms[ms.length-1],{month:'long',year:'numeric'})} the plan has ${money(lst.cash,0)} SAR cash, ${money(lst.card,0)} on cards and ${money(lst.worth,0)} invested. Card debt peaks at ${money(P[pk].card,0)} in ${say(ms[pk],{month:'long',year:'numeric'})}.</p>`;
+}
 // Everyday spending through the month, added up day by day, against the budget spread evenly over the month.
 function paceChart(per,tot,upto,days){
   if(!tot&&!per.some(Boolean))return '';
@@ -636,6 +698,7 @@ function balForm(b){
 function drawBal(){
   const nw=S.netWorth;
   $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth</p>`}${nwChart(S.history)}`;
+  $('planc').innerHTML=S.full?planChart():'';$('cardlim').innerHTML=cardChart();
   const groups=[...new Set(S.balances.map(b=>b.group))].sort((a,b)=>(ORDER.indexOf(a)+99)%99-(ORDER.indexOf(b)+99)%99);
   const val=b=>b.kind==='inrcard'&&b.limit?`${money(left(b))} INR left`:b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?`${money(b.fields[0].value)} left`:money(b.shown);
   const sub=b=>b.kind==='card'?`${money(b.shown)} owed`:b.kind==='inrcard'?(b.limit?`${money(b.fields[0].value)} INR owed`:`${money(b.shown)} SAR`):b.kind==='inr'?`${money(b.shown)} SAR`:'';
@@ -722,7 +785,7 @@ $('bals').addEventListener('submit',async e=>{
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
-$('v-month').addEventListener('click',e=>{const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+$('v-month').addEventListener('click',e=>{const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
