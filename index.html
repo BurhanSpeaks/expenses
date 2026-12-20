@@ -48,6 +48,8 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .more{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;color:var(--in);font-weight:600;font-size:15px}.more span{flex:1;text-align:start}.more svg{width:20px;height:20px}.more svg:last-child{color:var(--soft)}
 .grp .acct,.grp .sub{padding-left:57px}
 .grp .bill>button,.grp .acts button,.grp .fld,.grp .row2 button[type=button]{background:var(--bg)}
+.bill>button+button{margin-left:-5px}
+.grp .pf{padding:6px 0 16px}.pdir{display:flex;gap:8px;margin-top:12px}.pdir button{flex:1;min-height:44px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px}.pdir [aria-pressed=true]{background:var(--band);color:#fff}
 </style>
 </head>
 <body>
@@ -258,15 +260,15 @@ async function flush(){
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 
 const OTHER=['Work expense (claimable)','Watch purchase'];
-const LEND='Lent to friend',REPAID='Friend repaid',PAYBACK='Debt repayment',FRIENDS=[LEND,PAYBACK],PALCATS=[LEND,REPAID,PAYBACK];
-const MONEYIN=['Salary','Allowance','Bonus','Other income','Watch sale','Work reimbursement','Friend repaid'];
+const LEND='Lent to friend',REPAID='Friend repaid',PAYBACK='Debt repayment',BORROW='Borrowed',REPAY='Loan repaid',LOANS=[BORROW,REPAY],FRIENDS=[LEND,PAYBACK,REPAY],PALCATS=[LEND,REPAID,PAYBACK,BORROW,REPAY];
+const MONEYIN=['Salary','Allowance','Bonus','Other income','Watch sale','Work reimbursement','Friend repaid','Borrowed'];
 const TRANSFERS=['Card payment','IBKR transfer','Account transfer'];
 const typeOf=c=>MONEYIN.includes(c)?'Income':TRANSFERS.includes(c)?'Transfer':'Expense';
 const KASH='Money to Kashmir';
 const DIR={Expense:'out',Income:'in',Transfer:'mv'},SIGN={Expense:'−',Income:'+',Transfer:'⇄'};
-const NOTES={'Account transfer':'Moves money between your own accounts. Not counted as spending.','Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Investment':'Counts when you buy. To use dollars already in IBKR, choose IBKR under Paid with.','IBKR transfer':'Moves money to your IBKR account. It counts as invested only when you buy something with it.','Card payment':'A transfer is not counted as spending, because the purchases already were.','Lent to friend':'Not counted as spending. It shows under Friends on the Month screen until they pay you back.','Friend repaid':'Not counted as income. It comes off what that friend owes you.','Debt repayment':'Money you pay back to someone you owe. Use the same name each time.'};
+const NOTES={'Account transfer':'Moves money between your own accounts. Not counted as spending.','Fuel and transport':'Car service and maintenance go here too.','Vacation':'Comes off the vacation budget. Home tickets go under Srinagar trip.','Work expense (claimable)':'Adds to what the company owes you.','Work reimbursement':'Comes off what the company owes you.','Investment':'Counts when you buy. To use dollars already in IBKR, choose IBKR under Paid with.','IBKR transfer':'Moves money to your IBKR account. It counts as invested only when you buy something with it.','Card payment':'A transfer is not counted as spending, because the purchases already were.','Lent to friend':'Not counted as spending. It shows under Friends on the Month screen until they pay you back.','Friend repaid':'Not counted as income. It comes off what that friend owes you.','Debt repayment':'Paying back money you owe someone. Counts as spending. Use Loan repaid for money you borrowed.','Borrowed':'Money someone lent you. Not income: it adds to what you owe them.','Loan repaid':'Paying back money you borrowed. Not spending: it lowers what you owe them.'};
 const GIFT='M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9C8 9 7 4 9.500 4S12 7 12 9c0-2 0-5 2.500-5S16 9 12 9',PALS='M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 6M18 15c2 .8 3.500 2.500 3.500 5',WATCH='M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM9 7.500L10 3h4l1 4.500M9 16.500L10 21h4l1-4.500M12 10v2l1.500 1',CASE='M3 8h18v12H3zM9 8V5h6v3M3 13h18',CARD='M3 6h18v12H3zM3 10h18',BANK='M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18',CASH='M3 7h18v10H3zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 12h.01M18 12h.01';
-const ICON={'Gifts':'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.500-3-5-3-5-1s3 1 5 1zM12 7c1.500-3 5-3 5-1s-3 1-5 1z','Fines':'M12 3l10 18H2zM12 10v5M12 18h.01','Money to Kashmir':'M21 3L10 14M21 3l-7 18-4-7-7-4z','Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'Account transfer':'M4 8h14l-3-3M20 16H6l3 3','IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS};
+const ICON={'Gifts':'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.500-3-5-3-5-1s3 1 5 1zM12 7c1.500-3 5-3 5-1s-3 1-5 1z','Fines':'M12 3l10 18H2zM12 10v5M12 18h.01','Money to Kashmir':'M21 3L10 14M21 3l-7 18-4-7-7-4z','Groceries':'M3 4h2.500l2.200 11h10l2.300-8H6.200M9 20h.01M17 20h.01','Dining out':'M5 3v5a2.500 2.500 0 0 0 5 0V3M7.500 10.500V21M17 21v-7h-3V8c0-3 1.500-5 3-5z','Fuel and transport':'M4 17v-5l2-5h12l2 5v5zM4 12h16M7 17v2M17 17v2','Phone':'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2','Utilities':'M13 3L5 14h6l-1 7 8-11h-6z','Shopping':'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2','Health':'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','Personal care':'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z','Entertainment':'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10','Other':'M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z','Rent':'M4 11l8-7 8 7v9H4zM10 20v-6h4v6','Loan EMI':BANK,'Investment':'M3 17l6-6 4 4 8-9M15 6h6v6','Debt repayment':'M4 12a8 8 0 1 0 3-6.200M4 4v4h4','Vacation':'M21 3L3 10l7 3 3 7z','Srinagar trip':'M2 19l7-12 4 7 2-3 7 8z','Dependent fees':'M6 3h9l4 4v14H6zM9 12h7M9 16h7','Car insurance':'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z','Family support':'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z','Card payment':CARD,'Account transfer':'M4 8h14l-3-3M20 16H6l3 3','IBKR transfer':'M3 17l6-6 4 4 8-9M15 6h6v6','Salary':CASH,'Allowance':GIFT,'Bonus':GIFT,'Other income':'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8','Watch purchase':WATCH,'Watch sale':WATCH,'Work expense (claimable)':CASE,'Work reimbursement':CASE,'Lent to friend':PALS,'Friend repaid':PALS,'Borrowed':'M12 3v14M6 11l6 6 6-6M5 21h14','Loan repaid':'M12 21V7M6 13l6-6 6 6M5 3h14'};
 const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const icon=c=>{const k=ICON[c]?c:c==='India SIP'?'Investment':'';return k&&ICON[k]?svg(ICON[k]):esc(CN(c).slice(0,1))};
 const SHORT={'Work expense (claimable)':'Work expense','Debt repayment':'Paying back'};
@@ -295,18 +297,19 @@ function sortAcc(c,rupees){
   return [...S.accounts].sort((a,b)=>k(a)-k(b)||(uses[b.toLowerCase()]||0)-(uses[a.toLowerCase()]||0)||S.accounts.indexOf(a)-S.accounts.indexOf(b));
 }
 // Friends: the name is the start of the note, up to a comma, colon or dot.
-const palOf=d=>clean(String(d||'')).split(/[,:·.;(]| - /)[0].trim().replace(/^(owed to|paid back to|to|from|for)\s+/i,'').split(/\s+/).slice(0,3).join(' ');
+const palOf=d=>clean(String(d||'')).split(/[,:·.;(]| - /)[0].trim().replace(/^(owed to|paid back to|borrowed from|repaid to|repay|to|from|for)\s+/i,'').split(/\s+/).slice(0,3).join(' ');
 function palNames(c){
   const n=new Map();
   for(const e of S.entries)if(PALCATS.includes(e.category)){const p=palOf(e.desc);if(p&&!n.has(p.toLowerCase()))n.set(p.toLowerCase(),p)}
   if(c===PAYBACK)for(const b of S.balances||[])if(b.group==='Other money you owe'&&!n.has(b.label.toLowerCase()))n.set(b.label.toLowerCase(),b.label);
+  if(LOANS.includes(c))for(const b of S.balances||[])if(b.group==='Other money you owe'&&b.kind==='sar'){const p=palOf(b.label);if(p&&!n.has(p.toLowerCase())&&(c===BORROW||b.shown>.5))n.set(p.toLowerCase(),p)}
   return [...n.values()].slice(0,12);
 }
 // What each friend owes you (lent minus paid back), and what you paid back to people you owe.
 function palBook(){
   const m=new Map();
-  for(const e of [...S.entries].reverse())if(PALCATS.includes(e.category)){const p=palOf(e.desc)||'Not named',k=p.toLowerCase(),x=m.get(k)||{name:p,lent:0,back:0,paid:0,last:'',ms:new Set()};x.ms.add(e.date.slice(0,7));
-    if(e.category===LEND)x.lent+=e.amount;else if(e.category===REPAID)x.back+=e.amount;else x.paid+=e.amount;x.last=e.date;m.set(k,x)}
+  for(const e of [...S.entries].reverse())if(PALCATS.includes(e.category)){const p=palOf(e.desc)||'Not named',k=p.toLowerCase(),x=m.get(k)||{name:p,lent:0,back:0,paid:0,bor:0,rep:0,last:'',ms:new Set()};x.ms.add(e.date.slice(0,7));
+    if(e.category===LEND)x.lent+=e.amount;else if(e.category===REPAID)x.back+=e.amount;else if(e.category===BORROW)x.bor+=e.amount;else if(e.category===REPAY)x.rep+=e.amount;else x.paid+=e.amount;x.last=e.date;m.set(k,x)}
   return [...m.values()];
 }
 // ICICI cards keep what is owed on the sheet; the app shows what is left of the limit, like the SAR cards.
@@ -324,7 +327,7 @@ async function call(n,a={}){
 }
 const groupOf=c=>c===KASH?KASH:S.living.some(l=>l[0]===c)?'Everyday':FRIENDS.includes(c)?'Friends':OTHER.includes(c)?'Claims and watches':'Bills and trips';
 const sum=(es)=>es.reduce((t,e)=>t+e.amount,0);
-const spend=e=>e.type==='Expense'&&e.category!==LEND,earn=e=>e.type==='Income'&&e.category!==REPAID;
+const spend=e=>e.type==='Expense'&&e.category!==LEND,earn=e=>e.type==='Income'&&e.category!==REPAID&&e.category!==BORROW;
 const spent=(c,m)=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===c&&e.date.startsWith(m)));
 const num=id=>{const v=$(id).value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
 const amount=()=>num('amount');
@@ -420,7 +423,7 @@ function drawSave(){
   const u=num('usd'),inv=ix;
   const g=num('rcv');$('rcvnote').textContent=rcvOn()&&g&&n?`${money(g/n,4)} INR per SAR`:'';
   $('usdnote').textContent=inv&&u&&n?`${money(u/n,4)} SAR per USD`:'';
-  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&$('usd').value.trim()&&(!u||u<n*3||u>n*4.5)?'Check the SAR amount':out&&n>S.ibkr.cash+hadOut+.001?`IBKR only has ${money(S.ibkr.cash+hadOut)} USD`:c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK?'Enter who you paid back':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
+  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&$('usd').value.trim()&&(!u||u<n*3||u>n*4.5)?'Check the SAR amount':out&&n>S.ibkr.cash+hadOut+.001?`IBKR only has ${money(S.ibkr.cash+hadOut)} USD`:c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK||c===REPAY?'Enter who you paid back':c===BORROW?'Enter who lent you the money':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
   $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib||ix?' USD':rs?' INR':''}, ${CN(c)}`);
   $('cancel').hidden=!f.edit;
@@ -461,9 +464,9 @@ function drawMonth(){
   const ks=p=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===KASH&&e.date.startsWith(p)));
   $('kash').innerHTML=ks(month.slice(0,4))?`<h2>${KASH}</h2><div class="kp"><div><span class="n">${money(ks(month),0)}</span>This month</div><div><span class="n">${money(ks(month.slice(0,4)),0)}</span>In ${month.slice(0,4)}</div></div>`:'';
   $('bills').innerHTML=drawBills();
-  const book=palBook().filter(x=>Math.abs(x.lent-x.back)>.5||x.paid&&x.ms.has(month));
+  const book=palBook().filter(x=>Math.abs(x.lent-x.back)>.5||x.bor-x.rep>.5||(x.paid||x.bor||x.rep)&&x.ms.has(month));
   $('pal').innerHTML=book.length?'<h2>Friends</h2><div class="grp">'+book.map(x=>{const o=x.lent-x.back;
-    return `<div class="pal"><span><span style="font-weight:600">${esc(x.name)}</span><small>${[x.lent?'Lent '+money(x.lent):'',x.back?'paid you back '+money(x.back):'',x.paid?'you paid back '+money(x.paid):''].filter(Boolean).join(', ')}</small></span><span class="n ${o>.5?'in':''}">${o>.5?money(o)+' to get back':o<-.5?money(-o)+' more than lent':x.paid&&!x.lent?'Paid '+money(x.paid):'Settled'}</span></div>`}).join('')+'</div>':'';
+    return `<div class="pal"><span><span style="font-weight:600">${esc(x.name)}</span><small>${[x.lent?'Lent '+money(x.lent):'',x.back?'paid you back '+money(x.back):'',x.paid?'you paid back '+money(x.paid):'',x.bor?'borrowed '+money(x.bor):'',x.rep?'you repaid '+money(x.rep):''].filter(Boolean).join(', ')}</small></span><span class="n ${o>.5?'in':x.bor-x.rep>.5?'out':''}">${o>.5?money(o)+' to get back':o<-.5?money(-o)+' more than lent':x.bor-x.rep>.5?money(x.bor-x.rep)+' to repay':x.bor?'Repaid':x.rep&&!x.lent?'Repaid '+money(x.rep):x.paid&&!x.lent?'Paid '+money(x.paid):'Settled'}</span></div>`}).join('')+'</div>':'';
   $('kp').innerHTML=S.open.map(x=>`<div><span class="n">${money(x[1],0)}</span>${esc(x[0])}</div>`).join('');
 }
 // Bills on the Bills tab, card payments and Planned Items, for the month on screen.
@@ -483,6 +486,17 @@ function cycles(b){
   return {prev2:d(-2),prev:d(-1),next:d(0),after:d(1)};
 }
 const dd=d=>`${ord(+d.slice(8))} ${say(d,{month:'short'})}`;
+let planOpen=false,planBusy=false,planDraft={name:'',amount:'',dir:'out'};
+function planAdd(mn){
+  if(!S.full||month<iso(new Date()).slice(0,7))return '';
+  if(!planOpen)return `<button class="more" id="planadd">${svg('M12 5v14M5 12h14')}<span>Add a planned item for ${mn}</span></button>`;
+  const d=planDraft;
+  return `<form class="bed pf" id="planform"><label for="pl-name">What is it</label><input class="fld" id="pl-name" maxlength="80" autocomplete="off" value="${esc(d.name)}" placeholder="Car service, school fees, bonus">
+    <label for="pl-amt">Amount</label><div class="bu"><input class="fld" id="pl-amt" inputmode="decimal" autocomplete="off" value="${esc(d.amount)}"><span>SAR</span></div>
+    <div class="pdir" role="group" aria-label="Money out or in"><button type="button" data-pl="out" ${on('out',d.dir)}>Money out</button><button type="button" data-pl="in" ${on('in',d.dir)}>Money in</button></div>
+    <p class="err" id="plerr" role="alert"></p>
+    <div class="row2"><button class="go"${planBusy?' disabled':''}>${planBusy?'Saving…':'Add to '+mn}</button><button type="button" data-pl="cancel">Cancel</button></div></form>`;
+}
 function drawBills(){
   billList=[];if(!S.full||!S.bills)return '';
   const now=iso(new Date()).slice(0,7),cur=month===now,es=S.entries.filter(e=>e.date.startsWith(month));
@@ -518,7 +532,8 @@ function drawBills(){
     const got=es.some(e=>e.desc.toLowerCase().includes(p.name.toLowerCase())),key='p:'+p.name;
     billList.push({plan:p,key,mm:month,name:KSH(p.name),cat:guess(p.name),unit:'SAR',amount:Math.abs(p.amount),paid:got?Math.abs(p.amount):0,auto:got,marked:!got&&marks(month).includes(key),inflow:p.amount>0});
   }
-  if(!billList.length)return '';
+  const mn0=say(month,{month:'long',...(month.slice(0,4)!==now.slice(0,4)?{year:'numeric'}:{})}),add=planAdd(mn0);
+  if(!billList.length)return add?`<h2>Planned for ${mn0}</h2><div class="grp">${add}</div>`:'';
   for(const r of billList)r.done=r.auto||r.marked;
   const rows=billList.map((r,i)=>{
     const b=r.b||{},late=cur&&r.due&&!r.done&&r.due<iso(new Date());
@@ -527,13 +542,28 @@ function drawBills(){
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
     const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
-    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
+    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.plan&&!r.done&&/^Added in the app/.test(r.plan.note||'')?`<button data-rm="${i}" aria-label="Remove ${esc(r.name)} from the plan">Remove</button>`:''}${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
   const outs=billList.filter(r=>!r.inflow),ins=billList.map((r,i)=>[r,rows[i]]).filter(x=>x[0].inflow);
   const nd=outs.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].inflow&&!billList[i].done),done=rows.filter((_,i)=>!billList[i].inflow&&billList[i].done);
   const exp=ins.filter(x=>!x[0].done).reduce((t,x)=>t+(x[0].unit==='INR'?x[0].amount/(S.rate||1):x[0].amount),0),mn=say(month,{month:'long',...(month.slice(0,4)!==now.slice(0,4)?{year:'numeric'}:{})});
+  const tail=add?`<div class="grp">${add}</div>`:'';
   return (outs.length?`<h2 class="ln"><span>To pay in ${mn}</span><span class="n">${left>=1?money(left,0)+' SAR left':nd+' of '+outs.length+' done'}</span></h2><div class="grp">${todo.join('')}${done.length?`<button class="more" id="donebtn" aria-expanded="${showDone}">${svg(DONE)}<span>${nd} paid</span>${svg(showDone?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${showDone?done.join(''):''}`:''}</div>`:'')
-   +(ins.length?`<h2 class="ln"><span>Coming in</span><span class="n in">${exp>=1?'+'+money(exp,0)+' SAR expected':'All received'}</span></h2><div class="grp">${ins.map(x=>x[1]).join('')}</div>`:'');
+   +(ins.length?`<h2 class="ln"><span>Coming in</span><span class="n in">${exp>=1?'+'+money(exp,0)+' SAR expected':'All received'}</span></h2><div class="grp">${ins.map(x=>x[1]).join('')}</div>`:'')+tail;
+}
+async function savePlan(){
+  const d=planDraft,n=+String(d.amount).replace(/[,\s]/g,''),err=!d.name.trim()?'Enter what it is':!(n>0)?'Enter an amount above 0':'';
+  if(err){$('plerr').textContent=err;return}
+  planBusy=true;drawMonth();
+  try{setState(await call('addPlan',{month,name:d.name.trim(),amount:d.dir==='in'?n:-n}))}
+  catch(e){planBusy=false;if(e.locked)return lock(e.message);drawMonth();$('plerr').textContent=e.message;return}
+  planBusy=false;planOpen=false;planDraft={name:'',amount:'',dir:'out'};draw();toast((S.done||{}).message||'Added to the plan');
+}
+async function removePlan(r,btn){
+  if(btn.textContent!=='Tap again to remove'){btn.textContent='Tap again to remove';return}
+  btn.disabled=true;btn.textContent='Removing…';
+  try{setState(await call('removePlan',{row:r.plan.row,name:r.plan.name}))}catch(e){if(e.locked)return lock(e.message);drawMonth();return toast(e.message)}
+  draw();toast((S.done||{}).message||'Removed from the plan');
 }
 function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
@@ -804,10 +834,15 @@ $('bals').addEventListener('submit',async e=>{
   toast(msg||d.message||'Balance updated',async()=>{try{setState(await call('undoBalance'));draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
 });
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
-$('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;drawMonth()}});
+$('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;planOpen=false;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
-$('v-month').addEventListener('click',e=>{const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+$('v-month').addEventListener('click',e=>{if(e.target.closest('#planadd')){planOpen=true;drawMonth();const i=$('pl-name');if(i)i.focus();return}
+  const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='cancel'){planOpen=false;planDraft={name:'',amount:'',dir:'out'}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
+  const rm=e.target.closest('[data-rm]');if(rm)return removePlan(billList[+rm.dataset.rm],rm);
+  const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
+$('v-month').addEventListener('input',e=>{if(e.target.id==='pl-name')planDraft.name=e.target.value;else if(e.target.id==='pl-amt')planDraft.amount=e.target.value});
+$('v-month').addEventListener('submit',e=>{if(e.target.id!=='planform')return;e.preventDefault();if(!planBusy)savePlan()});
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
 $('entries').addEventListener('click',async ev=>{
