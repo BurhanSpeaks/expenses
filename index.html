@@ -134,10 +134,10 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
     <input class="fld" id="usd" inputmode="decimal" autocomplete="off" placeholder="0.00">
     <p class="note" id="usdnote"></p></div>
   <h2 id="acch">Paid with</h2><div class="rail" id="accs"></div>
-  <div id="buybox" hidden><h2><label for="hold">What you bought</label></h2>
+  <div id="buybox" hidden><h2><label for="hold" id="holdh">What you bought</label></h2>
     <input class="fld" id="hold" list="holds" autocomplete="off" maxlength="120" placeholder="Fund or share name"><datalist id="holds"></datalist>
-    <h2><label for="units">Units</label></h2>
-    <input class="fld" id="units" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+    <h2><label for="units" id="unitsh">Units</label></h2>
+    <input class="fld" id="units" inputmode="decimal" autocomplete="off" placeholder="0"><p class="note" id="buynote"></p></div>
   <div id="tobox" hidden><h2>To</h2><div class="rail" id="tos"></div></div>
   <div id="rcvbox" hidden><h2><label for="rcv">Rupees received (optional)</label></h2>
     <input class="fld" id="rcv" inputmode="decimal" autocomplete="off" placeholder="0.00">
@@ -334,6 +334,8 @@ const spent=(c,m)=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===c&&e
 const num=id=>{const v=$(id).value.replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
 const amount=()=>num('amount');
 const buying=()=>f.category==='Investment'&&f.account==='IBKR';
+// A fund bought with SAR or rupees: the fund and units are optional, and put the purchase on the Invest screen.
+const fundy=()=>(f.category==='Investment'||f.category==='India SIP')&&f.account!=='IBKR';
 // Transfers to or from IBKR are typed in US dollars. The SAR box (id usd) holds the riyals that left or reached the bank; empty = USD x 3.75.
 const ibx=()=>f.type==='Transfer'&&(f.to==='IBKR'||f.account==='IBKR');
 const USDSAR=3.75;
@@ -375,7 +377,8 @@ function drawAdd(){
   const acc=sortAcc(c,f.cur==='INR');
   if(f.account==='IBKR'&&c!=='Investment'&&t!=='Transfer')f.account=store.get('acc')||'';
   if((c==='Investment'||t==='Transfer')&&S.ibkr){const i=acc.indexOf('IBKR');if(i>=0)acc.splice(i,1);acc.unshift('IBKR')}
-  $('buybox').hidden=!buying();drawUnit();
+  $('buybox').hidden=!buying()&&!fundy();drawUnit();
+  $('holdh').textContent=fundy()?'Fund (optional)':'What you bought';$('unitsh').textContent=fundy()?'Units (optional)':'Units';
   $('holds').innerHTML=(S.holdings||[]).map(x=>`<option value="${esc(x)}">`).join('');
   const card=(a,s)=>{const i=a.search(/ (?!NBD)/),h=i<0?a:a.slice(0,i),r=i<0?'':a.slice(i+1);return `<button class="card" data-v="${esc(a)}" ${on(a,s)}><b>${esc(h)}${svg(/card/i.test(a)?CARD:/cash/i.test(a)?CASH:BANK)}</b><span>${esc(r?r[0].toUpperCase()+r.slice(1):a==='IBKR'?money(S.ibkr.cash)+' USD':'In hand')}</span>${balOf(a)?`<small>${esc(nowTxt(balOf(a),0))}</small>`:''}</button>`};
   const L=$('accs').scrollLeft,T=$('tos').scrollLeft;
@@ -409,6 +412,7 @@ function drawSave(){
   const n=amount(),c=f.category,m=(dateOf()||'').slice(0,7),l=S.living.find(x=>x[0]===c);
   document.querySelector('.amt').classList.toggle('long',$('amount').value.length>7);
   const rs=inr(),s=sar(),r=rateOf();
+  if(fundy()){const u=units();$('buynote').textContent=u&&s?`That's ${money(s/u,4)} SAR a unit.`:'Add the fund and units from your order to track its price on Invest.'}else $('buynote').textContent='';
   let h='',conv='';
   if(rs&&n)conv=!r||r.loading?'Getting the rate…':`= ${money(s)} SAR at ${r.rate}${r.fallback?' (Settings rate)':''}`;
   if($('amount').value&&!n)h='Up to two decimals';
@@ -425,7 +429,7 @@ function drawSave(){
   const u=num('usd'),inv=ix;
   const g=num('rcv');$('rcvnote').textContent=rcvOn()&&g&&n?`${money(g/n,4)} INR per SAR`:'';
   $('usdnote').textContent=inv&&u&&n?`${money(u/n,4)} SAR per USD`:'';
-  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&$('usd').value.trim()&&(!u||u<n*3||u>n*4.5)?'Check the SAR amount':out&&n>S.ibkr.cash+hadOut+.001?`IBKR only has ${money(S.ibkr.cash+hadOut)} USD`:c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK||c===REPAY?'Enter who you paid back':c===BORROW?'Enter who lent you the money':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
+  const miss=!n?'Enter an amount':rs&&!s?'Getting the rupee rate':f.type==='Transfer'&&!f.account?'Choose where it comes from':!c?(f.type==='Transfer'?'Choose where it is going':'Choose a category'):inv&&$('usd').value.trim()&&(!u||u<n*3||u>n*4.5)?'Check the SAR amount':out&&n>S.ibkr.cash+hadOut+.001?`IBKR only has ${money(S.ibkr.cash+hadOut)} USD`:c==='Watch sale'&&!f.watch?'Choose the watch':c==='Watch purchase'&&!$('wname').value.trim()?'Enter the watch name':!f.account?'Choose an account':ib&&n>S.ibkr.cash+had+.001?`IBKR only has ${money(S.ibkr.cash+had)} USD`:ib&&!$('hold').value.trim()?'Enter what you bought':ib&&!units()?'Enter the units':fundy()&&$('hold').value.trim()&&!units()?'Enter the units':fundy()&&$('units').value.trim()&&!$('hold').value.trim()?'Enter the fund':rcvOn()&&$('rcv').value.trim()&&!g?'Check the rupees received':PALCATS.includes(c)&&!$('desc').value.trim()?(c===PAYBACK||c===REPAY?'Enter who you paid back':c===BORROW?'Enter who lent you the money':'Enter your friend’s name'):!dateOf()?'Choose a date':'';
   $('save').disabled=!!miss||busy;
   $('save').textContent=busy?'Saving…':miss||(warned===key()?'Save it anyway':f.edit?'Save changes':`Save ${SIGN[f.type]} ${money(n)}${ib||ix?' USD':rs?' INR':''}, ${CN(c)}`);
   $('cancel').hidden=!f.edit;
@@ -790,7 +794,7 @@ function drawInv(){
   const I=S.invest,l=I.list,v=l.reduce((t,h)=>t+h.value,0),c=l.reduce((t,h)=>t+h.cost,0),g=v-c,pc=c?g/c*100:0;
   const sg=x=>`<span class="${x>=0?'in':'out'}">${x>=0?'+':'−'}${money(Math.abs(x),0)}</span>`;
   $('h-inv').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Investments</h1><p class="n big">${money(v+I.ibkrSar,0)}</p><p>SAR in funds and IBKR cash</p>`;
-  const rows=l.map(h=>{const gn=h.value-h.cost,o=ivOpen===h.name&&!h.auto,pr=h.auto?`Price updates by itself${h.updated?', last '+short(h.updated):''}`:`Price typed ${h.updated?short(h.updated):'by hand'}`;
+  const rows=l.map(h=>{const gn=h.value-h.cost,o=ivOpen===h.name&&!h.auto,pr=h.auto?`Price updates by itself${h.updated?', last '+short(h.updated):''}`:h.est!=null?`Estimated at ${+(h.est*100).toFixed(2)}% a year from ${money(h.base,4)} on ${short(h.updated)}. Tap to correct.`:`Price typed ${h.updated?short(h.updated):'by hand'}`;
     return `<button class="row" data-iv="${esc(h.name)}" aria-expanded="${o}"><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">${esc(h.name)}</span><span class="n">${money(h.value)}</span></span><small>${esc(h.platform)} · ${money(h.units,h.units%1?4:0)} units · cost ${money(h.cost,0)} · ${sg(gn)}${h.cost?` (${(gn/h.cost*100).toFixed(1)}%)`:''}</small><small>${pr}</small></span></button>`
      +(o?`<form class="bed" id="ivform" data-n="${esc(h.name)}"><label for="iv-price">Current price per unit</label><div class="bu"><input class="fld" id="iv-price" inputmode="decimal" autocomplete="off" value="${h.price}"><span>SAR</span></div><p class="err" id="iverr" role="alert"></p><div class="row2"><button class="go"${ivBusy?' disabled':''}>${ivBusy?'Saving…':'Save price'}</button><button type="button" data-ivx>Cancel</button></div></form>`:'');}).join('');
   const ready=(I.ready||[]).map(p=>`<p class="note">${esc(p.name)}: ${money(p.price)} SAR a unit${p.updated?' on '+short(p.updated):''}. Its price will update by itself once you buy it; pick this name when you log the purchase.</p>`).join('');
@@ -810,7 +814,7 @@ function fill(e,edit){
   const got=t&&t[2];if(got&&edit)$('rcv').value=t[1].replace(/,/g,'');
   setCur(e.account!=='IBKR'&&((t&&!got)||INDIA.test(f.account))?'INR':'SAR');if(edit&&t&&!got)$('amount').value=t[1].replace(/,/g,'');
   $('hold').value=e.holding||'';
-  if(edit&&e.account==='IBKR'){$('amount').value=e.usd;$('units').value=e.units}
+  if(edit&&e.account==='IBKR'){$('amount').value=e.usd;$('units').value=e.units}else if(edit&&e.units)$('units').value=e.units;
   if(edit){$('usd').value=ibt?e.amount:'';if(ibt)$('amount').value=Math.abs(e.usd)||'';if(e.category==='Watch purchase')$('wname').value=e.watch;f.day=e.date===ago(0)?'0':e.date===ago(1)?'1':'x';$('date').value=e.date}
   go('add');$('amount').focus();
 }
@@ -842,9 +846,9 @@ $('save').addEventListener('click',async()=>{
   if(f.type==='Transfer'&&f.to!=='IBKR')desc='To '+f.to+(desc?': '+desc:'');
   const watch=c==='Watch sale'?f.watch:c==='Watch purchase'?$('wname').value.trim():'';
   if(watch&&!desc)desc=watch;
-  if(ib&&!desc)desc='Bought '+$('hold').value.trim();
+  if((ib||fundy()&&$('hold').value.trim())&&!desc)desc='Bought '+$('hold').value.trim();
   const rs=inr(),typed=amount();
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib?$('hold').value.trim():'',units:ib?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
+  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib||fundy()?$('hold').value.trim():'',units:ib||fundy()?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   let ok=false,queued=false;
   try{setState(await call('save',x));ok=true}catch(e){
