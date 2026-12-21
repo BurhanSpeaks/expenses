@@ -49,7 +49,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .grp .acct,.grp .sub{padding-left:57px}
 .grp .bill>button,.grp .acts button,.grp .fld,.grp .row2 button[type=button]{background:var(--bg)}
 .bill>button+button{margin-left:-5px}
-.grp .pf{padding:6px 0 16px}.pdir{display:flex;gap:8px;margin-top:12px}.pdir button{flex:1;min-height:44px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px}.pdir [aria-pressed=true]{background:var(--band);color:#fff}
+.grp .pf{padding:6px 0 16px}.grp .bill+.pf{padding-top:0}.rmplan{display:block;margin:14px auto 0;min-height:44px;padding:0 14px;color:var(--out);font-weight:600;font-size:15px}.pdir{display:flex;gap:8px;margin-top:12px}.pdir button{flex:1;min-height:44px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px}.pdir [aria-pressed=true]{background:var(--band);color:#fff}
 </style>
 </head>
 <body>
@@ -486,16 +486,21 @@ function cycles(b){
   return {prev2:d(-2),prev:d(-1),next:d(0),after:d(1)};
 }
 const dd=d=>`${ord(+d.slice(8))} ${say(d,{month:'short'})}`;
-let planOpen=false,planBusy=false,planDraft={name:'',amount:'',dir:'out'};
+let planOpen=false,planBusy=false,planEdit=null,planDraft={name:'',amount:'',dir:'out',month:''};
+const planMonths=()=>{const now=iso(new Date()).slice(0,7),end=Object.keys(S.plan||{}).sort().pop()||now,l=[];let[y,m]=now.split('-').map(Number);for(let k=iso(new Date(y,m-1,1)).slice(0,7);k<=end&&l.length<60;k=iso(new Date(y,m-1+l.length,1)).slice(0,7))l.push(k);return l};
 function planAdd(mn){
   if(!S.full||month<iso(new Date()).slice(0,7))return '';
-  if(!planOpen)return `<button class="more" id="planadd">${svg('M12 5v14M5 12h14')}<span>Add a planned item for ${mn}</span></button>`;
-  const d=planDraft;
+  if(!planOpen||planEdit)return planEdit?'':`<button class="more" id="planadd">${svg('M12 5v14M5 12h14')}<span>Add a planned item for ${mn}</span></button>`;
+  return planForm(mn);
+}
+function planForm(mn){
+  const d=planDraft,ed=planEdit;
   return `<form class="bed pf" id="planform"><label for="pl-name">What is it</label><input class="fld" id="pl-name" maxlength="80" autocomplete="off" value="${esc(d.name)}" placeholder="Car service, school fees, bonus">
     <label for="pl-amt">Amount</label><div class="bu"><input class="fld" id="pl-amt" inputmode="decimal" autocomplete="off" value="${esc(d.amount)}"><span>SAR</span></div>
+    ${ed?`<label for="pl-month">Month</label><select class="fld" id="pl-month">${planMonths().map(k=>`<option value="${k}"${k===d.month?' selected':''}>${say(k,{month:'long',year:'numeric'})}</option>`).join('')}</select>`:''}
     <div class="pdir" role="group" aria-label="Money out or in"><button type="button" data-pl="out" ${on('out',d.dir)}>Money out</button><button type="button" data-pl="in" ${on('in',d.dir)}>Money in</button></div>
     <p class="err" id="plerr" role="alert"></p>
-    <div class="row2"><button class="go"${planBusy?' disabled':''}>${planBusy?'Saving…':'Add to '+mn}</button><button type="button" data-pl="cancel">Cancel</button></div></form>`;
+    <div class="row2"><button class="go"${planBusy?' disabled':''}>${planBusy?'Saving…':ed?'Save changes':'Add to '+mn}</button><button type="button" data-pl="cancel">Cancel</button></div>${ed&&ed.app?`<button type="button" class="rmplan" data-pl="rm">Remove from the plan</button>`:''}${ed&&ed.calc?`<p class="note">This amount is worked out on the sheet. Typing a new one replaces that.</p>`:''}</form>`;
 }
 function drawBills(){
   billList=[];if(!S.full||!S.bills)return '';
@@ -542,7 +547,7 @@ function drawBills(){
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
     const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
-    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.plan&&!r.done&&/^Added in the app/.test(r.plan.note||'')?`<button data-rm="${i}" aria-label="Remove ${esc(r.name)} from the plan">Remove</button>`:''}${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`});
+    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.plan&&!r.done&&!(planEdit&&planEdit.row===r.plan.row)?`<button data-ed="${i}" aria-label="Edit ${esc(r.name)}">Edit</button>`:''}${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`+(r.plan&&planEdit&&planEdit.row===r.plan.row?planForm(mn0):'')});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
   const outs=billList.filter(r=>!r.inflow),ins=billList.map((r,i)=>[r,rows[i]]).filter(x=>x[0].inflow);
   const nd=outs.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].inflow&&!billList[i].done),done=rows.filter((_,i)=>!billList[i].inflow&&billList[i].done);
@@ -552,18 +557,19 @@ function drawBills(){
    +(ins.length?`<h2 class="ln"><span>Coming in</span><span class="n in">${exp>=1?'+'+money(exp,0)+' SAR expected':'All received'}</span></h2><div class="grp">${ins.map(x=>x[1]).join('')}</div>`:'')+tail;
 }
 async function savePlan(){
-  const d=planDraft,n=+String(d.amount).replace(/[,\s]/g,''),err=!d.name.trim()?'Enter what it is':!(n>0)?'Enter an amount above 0':'';
+  const d=planDraft,n=+String(d.amount).replace(/[,\s]/g,''),err=!d.name.trim()?'Enter what it is':!(n>0)?'Enter an amount above 0':'',ed=planEdit;
   if(err){$('plerr').textContent=err;return}
   planBusy=true;drawMonth();
-  try{setState(await call('addPlan',{month,name:d.name.trim(),amount:d.dir==='in'?n:-n}))}
+  try{setState(await call(ed?'editPlan':'addPlan',ed?{row:ed.row,name:ed.name,newName:d.name.trim(),month:d.month,amount:d.dir==='in'?n:-n}:{month,name:d.name.trim(),amount:d.dir==='in'?n:-n}))}
   catch(e){planBusy=false;if(e.locked)return lock(e.message);drawMonth();$('plerr').textContent=e.message;return}
-  planBusy=false;planOpen=false;planDraft={name:'',amount:'',dir:'out'};draw();toast((S.done||{}).message||'Added to the plan');
+  planBusy=false;planOpen=false;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};if(ed&&ed.month!==d.month)month=d.month;draw();toast((S.done||{}).message||(ed?'Saved':'Added to the plan'));
 }
-async function removePlan(r,btn){
+async function removePlan(btn){
+  const ed=planEdit;if(!ed)return;
   if(btn.textContent!=='Tap again to remove'){btn.textContent='Tap again to remove';return}
   btn.disabled=true;btn.textContent='Removing…';
-  try{setState(await call('removePlan',{row:r.plan.row,name:r.plan.name}))}catch(e){if(e.locked)return lock(e.message);drawMonth();return toast(e.message)}
-  draw();toast((S.done||{}).message||'Removed from the plan');
+  try{setState(await call('removePlan',{row:ed.row,name:ed.name}))}catch(e){if(e.locked)return lock(e.message);drawMonth();return toast(e.message)}
+  planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};draw();toast((S.done||{}).message||'Removed from the plan');
 }
 function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
@@ -834,14 +840,15 @@ $('bals').addEventListener('submit',async e=>{
   toast(msg||d.message||'Balance updated',async()=>{try{setState(await call('undoBalance'));draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
 });
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
-$('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;planOpen=false;drawMonth()}});
+$('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;planOpen=false;planEdit=null;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
-$('v-month').addEventListener('click',e=>{if(e.target.closest('#planadd')){planOpen=true;drawMonth();const i=$('pl-name');if(i)i.focus();return}
-  const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='cancel'){planOpen=false;planDraft={name:'',amount:'',dir:'out'}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
-  const rm=e.target.closest('[data-rm]');if(rm)return removePlan(billList[+rm.dataset.rm],rm);
+$('v-month').addEventListener('click',e=>{if(e.target.closest('#planadd')){planOpen=true;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};drawMonth();const i=$('pl-name');if(i)i.focus();return}
+  const ed=e.target.closest('[data-ed]');if(ed){const p=billList[+ed.dataset.ed].plan;planOpen=false;planEdit={row:p.row,name:p.name,month:p.month,app:/^Added in the app/.test(p.note||''),calc:!!p.calc};planDraft={name:p.name,amount:String(Math.abs(p.amount)),dir:p.amount>0?'in':'out',month:p.month};drawMonth();const i=$('pl-amt');if(i)i.focus();return}
+  const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='rm')return removePlan(pl);if(pl.dataset.pl==='cancel'){planOpen=false;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
   const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
-$('v-month').addEventListener('input',e=>{if(e.target.id==='pl-name')planDraft.name=e.target.value;else if(e.target.id==='pl-amt')planDraft.amount=e.target.value});
+$('v-month').addEventListener('input',e=>{if(e.target.id==='pl-name')planDraft.name=e.target.value;else if(e.target.id==='pl-amt')planDraft.amount=e.target.value;else if(e.target.id==='pl-month')planDraft.month=e.target.value});
+$('v-month').addEventListener('change',e=>{if(e.target.id==='pl-month')planDraft.month=e.target.value});
 $('v-month').addEventListener('submit',e=>{if(e.target.id!=='planform')return;e.preventDefault();if(!planBusy)savePlan()});
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
