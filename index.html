@@ -519,10 +519,18 @@ function drawBills(){
       const auto=cur?owed<1||pd>0&&pd>=(owedAt+pd)*.97:true;
       billList.push({b,key,mm,card:true,name:KSH(cb.label),cat:'Card payment',unit:u,amount:cur?owed:pd,paid:pd,auto,marked:!auto&&marked,last:hit[0]&&hit[0].date,due:cy&&cy.next,next:cy&&cy.after});
     }else if(b.amount){
-      const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||hasWord(e.desc,b.match)));
+      // A bill paid with IBKR counts only IBKR purchases, and another bill in the same category leaves them out.
+      const ib=b.account==='IBKR',sep=!ib&&S.bills.some(x=>x!==b&&x.account==='IBKR'&&x.category===b.category);
+      const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&(!b.match||hasWord(e.desc,b.match))&&(ib?e.account==='IBKR':!sep||e.account!=='IBKR'));
       const sum=l=>l.reduce((t,e)=>t+inr(e,b.currency),0),ok=l=>sum(l)>=b.amount*.97;
       let r;
-      if(cy){
+      if(ib){
+        // Bought every few months: what goes beyond this month's amount covers the months after it.
+        const mi=x=>{const[y,m]=x.split('-').map(Number);return y*12+m},start=Object.keys(S.plan||{}).sort()[0]||month,k=Math.max(0,mi(month)-mi(start));
+        const upto=sum(all.filter(e=>e.date.slice(0,7)<=month)),got=Math.max(0,Math.min(b.amount,upto-b.amount*k)),hit=all.filter(e=>e.date.startsWith(month)),auto=got>=b.amount*.97;
+        const before=all.find(e=>e.date.slice(0,7)<month);
+        r={hit,auto,mm:month,due:'',got,carry:auto&&!ok(hit)&&before?before.date:''};r.marked=!r.auto&&marks(month).includes(key);
+      }else if(cy){
         const up=win(all,cy.prev,cy.next),pv=win(all,cy.prev2,cy.prev);
         const nm=cy.next.slice(0,7),pm=cy.prev.slice(0,7);
         if(ok(up)||marks(nm).includes(key))r={hit:up,auto:ok(up),mm:nm,due:cy.next,next:cy.after};
@@ -530,7 +538,7 @@ function drawBills(){
         else r={hit:up,auto:false,mm:nm,due:cy.next,next:cy.after};
         r.marked=!r.auto&&marks(r.mm).includes(key);
       }else{const hit=all.filter(e=>e.date.startsWith(month)),[y,m]=month.split('-').map(Number);r={hit,auto:ok(hit),mm:month,due:b.day?dueIn(b,y,m-1):''};r.marked=!r.auto&&marks(month).includes(key)}
-      billList.push({b,key,mm:r.mm,name:KSH(b.name),cat:b.category,unit:b.currency,amount:b.amount,paid:sum(r.hit),auto:r.auto,marked:r.marked,last:r.hit[0]&&r.hit[0].date,due:r.due,next:r.next});
+      billList.push({b,key,mm:r.mm,name:KSH(b.name),cat:b.category,unit:b.currency,amount:b.amount,paid:r.got!=null?r.got:sum(r.hit),auto:r.auto,marked:r.marked,last:r.hit[0]&&r.hit[0].date,carry:r.carry,due:r.due,next:r.next});
     }
   }
   for(const p of S.planned||[])if(p.month===month&&!/monthly support/i.test(p.name)){
@@ -542,7 +550,7 @@ function drawBills(){
   for(const r of billList)r.done=r.auto||r.marked;
   const rows=billList.map((r,i)=>{
     const b=r.b||{},late=cur&&r.due&&!r.done&&r.due<iso(new Date());
-    const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
+    const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.carry?`Covered by your ${say(r.carry,{day:'numeric',month:'short'})} purchase`:r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
       :r.card?(r.paid?`Paid ${money(r.paid,0)} so far`:'Owed')
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
     const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
@@ -575,10 +583,10 @@ function payBill(r){
   const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
   const type=r.card?'Transfer':r.plan?(r.inflow?'Income':'Expense'):typeOf(b.category);
   reset(type);
-  f.category=r.card?'Card payment':r.plan?r.cat:b.category;f.account=accOk(b.account)||accOk(store.get('acc'));f.to=r.card?accOk(b.to):'';
+  f.category=r.card?'Card payment':r.plan?r.cat:b.category;f.account=b.account==='IBKR'?'IBKR':accOk(b.account)||accOk(store.get('acc'));f.to=r.card?accOk(b.to):'';
   setCur(r.unit);
   const left=Math.max(0,Math.round((r.amount-(r.card?0:r.paid))*100)/100);
-  $('amount').value=left||'';
+  $('amount').value=b.account==='IBKR'?'':left||'';
   $('desc').value=KSH(r.card?'':r.plan?r.name:b.match&&!hasWord(b.name,b.match)?b.match+', '+b.name:b.name);
   group=groupOf(f.category||'');
   if(month!==iso(new Date()).slice(0,7)){const[y,m]=month.split('-').map(Number);f.day='x';$('date').value=month+'-'+String(Math.min(b.day||31,new Date(y,m,0).getDate())).padStart(2,'0')}
