@@ -92,6 +92,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <section id="h-month" hidden></section>
   <section id="h-list" hidden></section>
   <section id="h-bal" hidden></section>
+  <section id="h-inv" hidden></section>
 </div></header>
 
 <main class="wrap">
@@ -200,6 +201,7 @@ h2.ln .n{font-size:15px;color:var(--soft);font-weight:600}
 .bed .row2{display:flex;gap:8px;margin-top:14px}.bed .row2 .go{margin:0;flex:1}.bed .row2 button[type=button]{min-height:52px;padding:0 18px;border-radius:14px;background:var(--fill);font-weight:600}
 </style>
 <section id="v-bal" hidden><div id="planc"></div><div id="cardlim"></div><div id="bals"></div></section>
+<section id="v-inv" hidden><div id="invs"></div></section>
 <section id="v-list" hidden>
   <input class="fld" id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search entries" style="margin-top:18px">
   <div id="entries"></div>
@@ -218,7 +220,7 @@ nav [aria-current=page]{color:var(--d);font-weight:700}nav [aria-current=page] s
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <div class="dock"><div class="wrap">
   <div id="savebar"><button class="go" id="save">Save</button><button id="cancel" hidden>Cancel edit</button></div>
-  <nav><button data-v="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8"/></svg>Add</button><button data-v="month"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Month</button><button data-v="list"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Entries</button><button data-v="bal" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M15 13.500h2"/></svg>Balances</button></nav>
+  <nav><button data-v="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8"/></svg>Add</button><button data-v="month"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Month</button><button data-v="list"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Entries</button><button data-v="bal" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l12-3v3M15 13.500h2"/></svg>Balances</button><button data-v="inv" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Invest</button></nav>
 </div></div>
 </div>
 
@@ -615,14 +617,14 @@ function drawList(){
   $('entries').innerHTML=h||`<p class="note" style="margin-top:28px">${q||only!=='All'?'Nothing matches':'Nothing logged yet'}</p>`;
 }
 function draw(){
-  if(view==='bal'&&!S.balances)view='add';
-  for(const v of ['add','month','list','bal']){$('v-'+v).hidden=$('h-'+v).hidden=v!==view}
-  for(const b of document.querySelectorAll('nav button')){b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(b.dataset.v==='month')b.hidden=!S.full;if(b.dataset.v==='bal')b.hidden=!S.balances}
+  if(view==='bal'&&!S.balances||view==='inv'&&!S.invest)view='add';
+  for(const v of ['add','month','list','bal','inv']){$('v-'+v).hidden=$('h-'+v).hidden=v!==view}
+  for(const b of document.querySelectorAll('nav button')){b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(b.dataset.v==='month')b.hidden=!S.full;if(b.dataset.v==='bal')b.hidden=!S.balances;if(b.dataset.v==='inv')b.hidden=!S.invest}
   view==='add'?$('app').dataset.dir=DIR[f.type]:delete $('app').dataset.dir;
   document.querySelectorAll('.ros')[1].style.transform=`rotate(${view!=='add'?0:{Expense:20,Income:60,Transfer:100}[f.type]}deg)`;
   $('savebar').hidden=view!=='add';$('toast').style.setProperty('--up',view==='add'?'140px':'74px');
   $('who').textContent=S.who+(offline?' · offline':'')+(queue.length?` · ${queue.length} waiting`:'');
-  view==='add'?drawAdd():view==='month'?drawMonth():view==='bal'?drawBal():drawList();
+  view==='add'?drawAdd():view==='month'?drawMonth():view==='bal'?drawBal():view==='inv'?drawInv():drawList();
   tint();
 }
 const tint=()=>{const b=document.querySelector('.band');document.querySelector('meta[name=theme-color]').content={out:'#b3202f',in:'#0b7048',mv:'#1b5fae'}[$('app').hidden?'':$('app').dataset.dir]||'#232936'};
@@ -773,8 +775,30 @@ function drawBal(){
     return `<h2 class="ln"><span>${esc(KSH(g))}</span><span class="n">${money(t,0)} SAR${owes(g)?' owed':''}</span></h2><div class="grp">`+bs.map(b=>{
     const o=bopen===b.key,cbl=/card/.test(b.kind)&&cardBill(b.account),dd=cbl&&dueOf(cbl),line=[sub(b),dd?'Due '+short(dd):'',checked(b)].filter(Boolean).join('. ');
     return `<button class="row" data-b="${esc(b.key)}" aria-expanded="${o}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(KSH(b.label))}</span><span class="n">${val(b)}</span></span>${line?`<small>${line}</small>`:''}</span></button>`+
-    (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button>${cbl?`<span class="note" style="margin:0;align-self:center">Due${dayPick(cbl)}</span>`:''}</div>`}${b.account?txList(b):''}</div>`:'');}).join('')+'</div>'}).join('');
+    (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button>${cbl?`<span class="note" style="margin:0;align-self:center">Due${dayPick(cbl)}</span>`:''}</div>`}${b.account?txList(b):''}</div>`:'');}).join('')+'</div>'}).join('')+invBal();
 }
+// Investing on Balances: IBKR cash and what the investments are worth now. Each row opens the Invest screen.
+function invBal(){
+  const I=S.invest;if(!I)return '';const v=I.list.reduce((t,h)=>t+h.value,0),c=I.list.reduce((t,h)=>t+h.cost,0),g=v-c;
+  return `<h2 class="ln"><span>Investing</span><span class="n">${money(v+I.ibkrSar,0)} SAR</span></h2><div class="grp">`
+   +`<button class="row" data-inv><span class="ic">${svg(ICON['IBKR transfer'])}</span><span><span class="ln"><span style="font-weight:600">IBKR cash</span><span class="n">${money(I.ibkrUsd)} USD</span></span><small>${money(I.ibkrSar)} SAR, waiting to be invested</small></span></button>`
+   +`<button class="row" data-inv><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">Investments</span><span class="n">${money(v)}</span></span><small>${I.list.length} ${I.list.length===1?'fund':'funds'} · cost ${money(c,0)} · <span class="${g>=0?'in':'out'}">${g>=0?'+':'−'}${money(Math.abs(g),0)}</span></small></span></button></div>`;
+}
+// The Invest screen: each fund's value, cost and gain, and its price. Prices that the sheet looks up update by themselves; the others can be typed here.
+let ivOpen=null,ivBusy=false;
+function drawInv(){
+  const I=S.invest,l=I.list,v=l.reduce((t,h)=>t+h.value,0),c=l.reduce((t,h)=>t+h.cost,0),g=v-c,pc=c?g/c*100:0;
+  const sg=x=>`<span class="${x>=0?'in':'out'}">${x>=0?'+':'−'}${money(Math.abs(x),0)}</span>`;
+  $('h-inv').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Investments</h1><p class="n big">${money(v+I.ibkrSar,0)}</p><p>SAR in funds and IBKR cash</p>`;
+  const rows=l.map(h=>{const gn=h.value-h.cost,o=ivOpen===h.name&&!h.auto,pr=h.auto?`Price updates by itself${h.updated?', last '+short(h.updated):''}`:`Price typed ${h.updated?short(h.updated):'by hand'}`;
+    return `<button class="row" data-iv="${esc(h.name)}" aria-expanded="${o}"><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">${esc(h.name)}</span><span class="n">${money(h.value)}</span></span><small>${esc(h.platform)} · ${money(h.units,h.units%1?4:0)} units · cost ${money(h.cost,0)} · ${sg(gn)}${h.cost?` (${(gn/h.cost*100).toFixed(1)}%)`:''}</small><small>${pr}</small></span></button>`
+     +(o?`<form class="bed" id="ivform" data-n="${esc(h.name)}"><label for="iv-price">Current price per unit</label><div class="bu"><input class="fld" id="iv-price" inputmode="decimal" autocomplete="off" value="${h.price}"><span>SAR</span></div><p class="err" id="iverr" role="alert"></p><div class="row2"><button class="go"${ivBusy?' disabled':''}>${ivBusy?'Saving…':'Save price'}</button><button type="button" data-ivx>Cancel</button></div></form>`:'');}).join('');
+  const ready=(I.ready||[]).map(p=>`<p class="note">${esc(p.name)}: ${money(p.price)} SAR a unit${p.updated?' on '+short(p.updated):''}. Its price will update by itself once you buy it; pick this name when you log the purchase.</p>`).join('');
+  $('invs').innerHTML=`<div class="kp" style="margin-top:18px"><div><span class="n">${money(c,0)}</span>SAR invested</div><div><span class="n">${sg(g)}</span>${c?pc.toFixed(1)+'% ':''}gain or loss</div></div>`
+   +`<h2>Funds</h2><div class="grp">${rows||'<p class="note">No funds yet.</p>'}</div>${ready}`
+   +`<h2>IBKR cash</h2><div class="grp"><div class="row"><span class="ic">${svg(ICON['IBKR transfer'])}</span><span><span class="ln"><span style="font-weight:600">Waiting to be invested</span><span class="n">${money(I.ibkrUsd)} USD</span></span><small>${money(I.ibkrSar)} SAR${I.ibkrRate?` · you paid ${I.ibkrRate.toFixed(4)} SAR a dollar on average`:''}</small></span></div></div>`;
+}
+
 function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
   const ibt=e.category==='IBKR transfer';
@@ -833,7 +857,7 @@ $('save').addEventListener('click',async()=>{
   if(!ib&&f.account!=='IBKR')store.set('acc',f.account);reset();go(edit?'list':'add');
   toast(`Saved ${s} ${rs?money(typed)+' INR ('+money(n)+' SAR)':ix?money(Math.abs(x.usd))+' USD ('+money(n)+' SAR)':money(n)}, ${CN(c)}${after}`,edit?null:async()=>{if(await run('remove',{id:x.id})){draw();toast('Entry removed')}});
 });
-$('bals').addEventListener('click',e=>{if(bbusy)return;const b=e.target.closest('[data-b]'),x=e.target.closest('[data-x]');
+$('bals').addEventListener('click',e=>{if(bbusy)return;if(e.target.closest('[data-inv]'))return go('inv');const b=e.target.closest('[data-b]'),x=e.target.closest('[data-x]');
   if(b){bopen=bopen===b.dataset.b?null:b.dataset.b;bedit=null;drawBal();return}
   if(!x)return;bedit=x.dataset.x==='fix'?bopen:null;drawBal();const i=$('bals').querySelector('.bed input');if(i){i.focus();i.select()}});
 $('bals').addEventListener('submit',async e=>{
@@ -855,6 +879,12 @@ $('v-month').addEventListener('click',e=>{if(e.target.closest('#planadd')){planO
   const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='rm')return removePlan(pl);if(pl.dataset.pl==='cancel'){planOpen=false;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
   const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
+$('invs').addEventListener('click',e=>{if(ivBusy)return;if(e.target.closest('[data-ivx]')){ivOpen=null;return drawInv()}const r=e.target.closest('[data-iv]');if(!r)return;const h=S.invest.list.find(x=>x.name===r.dataset.iv);
+  if(h&&h.auto){toast(`${h.name} gets its price by itself`);return}ivOpen=ivOpen===r.dataset.iv?null:r.dataset.iv;drawInv();const i=$('iv-price');if(i){i.focus();i.select()}});
+$('invs').addEventListener('submit',async e=>{e.preventDefault();if(ivBusy)return;const fm=e.target,v=$('iv-price').value.replace(/[,\s]/g,'');
+  if(!/^\d+(\.\d{1,4})?$/.test(v)||!(+v>0)){$('iverr').textContent='Enter a price above 0, with up to four decimals.';return}
+  ivBusy=true;drawInv();try{setState(await call('setPrice',{name:fm.dataset.n,price:+v}))}catch(x){ivBusy=false;if(x.locked)return lock(x.message);drawInv();$('iverr').textContent=x.message;return}
+  ivBusy=false;ivOpen=null;draw();toast((S.done||{}).message||'Price saved')});
 $('v-month').addEventListener('input',e=>{if(e.target.id==='pl-name')planDraft.name=e.target.value;else if(e.target.id==='pl-amt')planDraft.amount=e.target.value;else if(e.target.id==='pl-month')planDraft.month=e.target.value});
 $('v-month').addEventListener('change',e=>{if(e.target.id==='pl-month')planDraft.month=e.target.value});
 $('v-month').addEventListener('submit',e=>{if(e.target.id!=='planform')return;e.preventDefault();if(!planBusy)savePlan()});
