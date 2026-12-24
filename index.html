@@ -122,6 +122,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 #pals button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--fill);font-size:15px}#pals [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
 </style>
 <section id="v-add">
+  <div id="duebar"></div>
   <div id="again" hidden><div class="rail" id="againlist" aria-label="Log again"></div></div>
   <div class="tabs" id="groups" style="margin-top:18px"></div>
   <div id="cats"></div>
@@ -179,7 +180,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 select.dd{border:0;background:none;color:var(--d);font:inherit;font-size:14px;font-weight:600;padding:0;margin-left:4px;text-decoration:underline}
 .pal{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}.pal small{display:block;color:var(--soft);font-size:14px}
 </style>
-<section id="v-month" hidden><div class="flow" id="flow"></div><div id="bills"></div><div id="pace"></div><div id="where"></div><div id="inout"></div><div id="daily"></div><h2>Everyday budget</h2><div id="bars"></div><div id="fixed"></div><div id="kash"></div><div id="pal"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
+<section id="v-month" hidden><div class="flow" id="flow"></div><div id="carry"></div><div id="bills"></div><div id="pace"></div><div id="where"></div><div id="inout"></div><div id="daily"></div><h2>Everyday budget</h2><div id="bars"></div><div id="fixed"></div><div id="kash"></div><div id="pal"></div><h2>Still open</h2><div class="kp" id="kp"></div></section>
 
 <style>
 .day{font-weight:700;margin:26px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line)}.day .n{font-size:15px;color:var(--soft)}
@@ -200,7 +201,7 @@ h2.ln .n{font-size:15px;color:var(--soft);font-weight:600}
 .chk{font-size:13px;color:var(--soft);padding:8px 0;border-top:2px dashed var(--line)}
 .bed .row2{display:flex;gap:8px;margin-top:14px}.bed .row2 .go{margin:0;flex:1}.bed .row2 button[type=button]{min-height:52px;padding:0 18px;border-radius:14px;background:var(--fill);font-weight:600}
 </style>
-<section id="v-bal" hidden><div id="planc"></div><div id="cardlim"></div><div id="bals"></div><div id="pins"></div></section>
+<section id="v-bal" hidden><div id="nwwhy"></div><div id="ckbox"></div><div id="planc"></div><div id="cardlim"></div><div id="bals"></div><div id="pins"></div><p class="note" id="bkup" style="margin-top:22px"></p></section>
 <section id="v-inv" hidden><div id="invs"></div></section>
 <section id="v-list" hidden>
   <input class="fld" id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search entries" style="margin-top:18px">
@@ -356,6 +357,7 @@ function setCur(c){f.cur=c;getRate()}
 function drawUnit(){const u=$('unit'),ib=buying()||ibx();u.disabled=ib;u.textContent=ib?'USD':f.cur;u.setAttribute('aria-label',ib?'Currency: US dollars':`Currency: ${f.cur}. Tap to switch to ${f.cur==='SAR'?'INR':'SAR'}`)}
 
 function drawAdd(){
+  $('duebar').innerHTML=dueBar();
   const t=f.type,m=iso(new Date()).slice(0,7);
   if(t==='Transfer'){if(f.to===f.account)f.to='';const k=!f.to?'':f.to==='IBKR'||f.account==='IBKR'?'IBKR transfer':/card/i.test(f.to)?'Card payment':'Account transfer';f.category=S.categories.includes(k)?k:''}
   const c=f.category;
@@ -472,7 +474,7 @@ function drawMonth(){
   $('fixed').innerHTML=fx.length?'<h2>Bills and plans</h2><div class="grp">'+fx.map(l=>l[0]==='Rent'?yearly(l):row(l,null)).join('')+'</div>':'';
   const ks=p=>sum(S.entries.filter(e=>e.type==='Expense'&&e.category===KASH&&e.date.startsWith(p)));
   $('kash').innerHTML=ks(month.slice(0,4))?`<h2>${KASH}</h2><div class="kp"><div><span class="n">${money(ks(month),0)}</span>This month</div><div><span class="n">${money(ks(month.slice(0,4)),0)}</span>In ${month.slice(0,4)}</div></div>`:'';
-  $('bills').innerHTML=drawBills();
+  $('carry').innerHTML=carryBox();$('bills').innerHTML=drawBills();
   const book=palBook().filter(x=>Math.abs(x.lent-x.back)>.5||x.bor-x.rep>.5||(x.paid||x.bor||x.rep)&&x.ms.has(month));
   $('pal').innerHTML=book.length?'<h2>Friends</h2><div class="grp">'+book.map(x=>{const o=x.lent-x.back;
     return `<div class="pal"><span><span style="font-weight:600">${esc(x.name)}</span><small>${[x.lent?'Lent '+money(x.lent):'',x.back?'paid you back '+money(x.back):'',x.paid?'you paid back '+money(x.paid):'',x.bor?'borrowed '+money(x.bor):'',x.rep?'you repaid '+money(x.rep):''].filter(Boolean).join(', ')}</small></span><span class="n ${o>.5?'in':x.bor-x.rep>.5?'out':''}">${o>.5?money(o)+' to get back':o<-.5?money(-o)+' more than lent':x.bor-x.rep>.5?money(x.bor-x.rep)+' to repay':x.bor?'Repaid':x.rep&&!x.lent?'Repaid '+money(x.rep):x.paid&&!x.lent?'Paid '+money(x.paid):'Settled'}</span></div>`}).join('')+'</div>':'';
@@ -576,7 +578,7 @@ function drawBills(){
     const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received':r.carry?`Covered by your ${say(r.carry,{day:'numeric',month:'short'})} purchase`:r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
       :r.card?(r.paid?`Paid ${money(r.paid,0)} so far`:'Owed')
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.plan?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
-    const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?` · due ${dd(r.due)}`:'';
+    const when=r.plan?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?(cur&&daysTo(r.due)<=SOON?` · <span class="warn">due ${dd(r.due)}</span>`:` · due ${dd(r.due)}`):'';
     const pickDay=!r.done&&!r.plan&&!b.day&&cur?' · '+dayPick(b):'';
     return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.plan&&!r.done&&!(planEdit&&planEdit.row===r.plan.row)?`<button data-ed="${i}" aria-label="Edit ${esc(r.name)}">Edit</button>`:''}${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`+(r.plan&&planEdit&&planEdit.row===r.plan.row?planForm(mn0):'')});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
@@ -650,7 +652,7 @@ function draw(){
   tint();
 }
 const tint=()=>{const b=document.querySelector('.band');document.querySelector('meta[name=theme-color]').content={out:'#b3202f',in:'#0b7048',mv:'#1b5fae'}[$('app').hidden?'':$('app').dataset.dir]||'#232936'};
-function go(v){view=v;open=null;bopen=null;bedit=null;dayOn=0;draw();scrollTo(0,0)}
+function go(v){view=v;gap=null;open=null;bopen=null;bedit=null;dayOn=0;draw();scrollTo(0,0)}
 const ORDER=['Bank and cash','India accounts','Credit cards','India cards','Other money you owe'];
 const short=d=>say(d,{day:'numeric',month:'short'});
 function checked(b){
@@ -721,10 +723,10 @@ function whereChart(m){
     (one?'':cs.map(([c,v])=>`<div class="ln" style="padding:5px 0 0 22px;font-size:15px"><span style="color:var(--soft)">${esc(c)}</span><span class="n">${money(v,0)}</span></div>`).join(''))+'</div>'}).join('')}</div>`;
 }
 function cardChart(){
-  const cs=(S.balances||[]).filter(b=>/card/.test(b.kind)&&b.limit>0).map(b=>{const inr=b.kind==='inrcard',owed=inr?b.fields[0].value:b.shown;return{name:KSH(b.label),owed,limit:b.limit,u:inr?' INR':'',p:Math.max(0,Math.min(1,owed/b.limit)),sar:inr?owed/(S.rate||1):owed,lsar:inr?b.limit/(S.rate||1):b.limit}});
+  const cs=(S.balances||[]).filter(b=>/card/.test(b.kind)&&b.limit>0).map(b=>{const inr=b.kind==='inrcard',owed=inr?b.fields[0].value:b.shown;return{bill:cardBill(b.account),name:KSH(b.label),owed,limit:b.limit,u:inr?' INR':'',p:Math.max(0,Math.min(1,owed/b.limit)),sar:inr?owed/(S.rate||1):owed,lsar:inr?b.limit/(S.rate||1):b.limit}});
   if(!cs.length)return '';
-  const o=cs.reduce((a,c)=>a+c.sar,0),l=cs.reduce((a,c)=>a+c.lsar,0),col=p=>p>=.75?'var(--out)':p>=.4?'light-dark(#a8690f,#e7b35a)':'var(--bar)';
-  return `<h2 class="ln"><span>Cards against their limits</span><span class="n">${Math.round(o/l*100)}% used</span></h2><div class="grp">${cs.sort((a,b)=>b.p-a.p).map(c=>`<div style="padding:9px 0"><div class="ln"><span style="font-weight:600">${esc(c.name)}</span><span><span class="n">${money(c.owed,0)}</span> <span style="color:var(--soft)">of ${money(c.limit,0)}${c.u}</span></span></div><span class="bar" style="display:block;margin-top:6px"><i style="width:${(c.p*100).toFixed(1)}%;background:${col(c.p)}"></i></span></div>`).join('')}</div>
+  const no=S.full?cs.filter(c=>c.bill&&!c.bill.day&&c.owed>=1).length:0,o=cs.reduce((a,c)=>a+c.sar,0),l=cs.reduce((a,c)=>a+c.lsar,0),col=p=>p>=.75?'var(--out)':p>=.4?'light-dark(#a8690f,#e7b35a)':'var(--bar)';
+  return `<h2 class="ln"><span>Cards against their limits</span><span class="n">${Math.round(o/l*100)}% used</span></h2><div class="grp">${cs.sort((a,b)=>b.p-a.p).map(c=>`<div style="padding:9px 0"><div class="ln"><span style="font-weight:600">${esc(c.name)}</span><span><span class="n">${money(c.owed,0)}</span> <span style="color:var(--soft)">of ${money(c.limit,0)}${c.u}</span></span></div><span class="bar" style="display:block;margin-top:6px"><i style="width:${(c.p*100).toFixed(1)}%;background:${col(c.p)}"></i></span>${S.full&&c.bill?`<p style="font-size:14px;color:var(--soft);margin-top:5px">${c.bill.day?'Due every month on the':''}${dayPick(c.bill)}</p>`:''}</div>`).join('')}</div>${no?`<p class="hint warn">${no===1?'1 card you owe on has':no+' cards you owe on have'} no due day. Set it and the app warns you ${SOON} days before.</p>`:''}
   <p class="hint">${money(o,0)} SAR owed across your cards, of ${money(l,0)} SAR in limits.</p>`;
 }
 function planChart(){
@@ -772,6 +774,84 @@ function paceChart(per,tot,upto,days){
   <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:${col}">━</b> Spent</span><span><b style="color:var(--soft)">┅</b> Budget pace</span></p>
   <p class="hint">${money(spent,0)} SAR spent by day ${upto}. The budget allows ${money(should,0)} by then${upto===days?'':` and ${money(tot,0)} for the month`}.</p>`;
 }
+// ---- what moved net worth, weekly balance check, buys waiting for units, unsettled planned items, due soon
+const daysTo=d=>Math.round((new Date(d+'T12:00')-new Date(ago(0)+'T12:00'))/864e5);
+let nwR=0; // days of net worth on screen; 0 = all
+const hist=()=>{const h=S.history||[];if(!nwR||h.length<2)return h;const from=(d=>{d=new Date(d+'T12:00');d.setDate(d.getDate()-nwR);return iso(d)})(h[h.length-1].date),l=h.filter(p=>p.date>=from);return l.length>1?l:h};
+// Effect of one entry on net worth, and the line it belongs to. Buying a fund, lending or paying a card moves money, so it counts as nothing.
+function nwEffect(e){
+  const c=e.category;
+  if(c==='IBKR transfer')return['Cost of sending to IBKR',-(e.amount*(e.usd<0?-1:1)-e.usd*USDSAR)];
+  if(e.type==='Income')return['Watch sale','Work reimbursement',REPAID,BORROW].includes(c)?null:[CN(c),e.amount];
+  if(e.type!=='Expense'||['Investment','India SIP','Watch purchase','Work expense (claimable)',LEND].includes(c))return null;
+  const g=groupOf(c);
+  return[g==='Everyday'?'Everyday spending':c==='Family support'||c===PAYBACK||c===KASH?CN(c):g==='Bills and trips'?CN(c):'Other spending',-e.amount];
+}
+function nwWhy(){
+  const h=hist();if(h.length<2)return '';
+  const a=h[0],z=h[h.length-1],d=z.value-a.value,by={};
+  // Each day's figure is from the last time it was saved, so an entry counts from the day it was logged.
+  for(const e of S.entries){if(e.pending)continue;const on=e.t?iso(new Date(e.t)):e.date;if(on<=a.date)continue;const x=nwEffect(e);if(x)by[x[0]]=(by[x[0]]||0)+x[1]}
+  let l=Object.entries(by).filter(x=>Math.abs(x[1])>=1).sort((p,q)=>Math.abs(q[1])-Math.abs(p[1]));
+  if(l.length>6){const r=l.slice(5);l=l.slice(0,5);l.push(['Everything else logged',r.reduce((t,x)=>t+x[1],0)])}
+  const rest=d-l.reduce((t,x)=>t+x[1],0);if(Math.abs(rest)>=1)l.push(['Fund prices, loan balance and corrections',rest]);
+  if(!l.length)return '';
+  const mx=Math.max(...l.map(x=>Math.abs(x[1]))),sg=v=>`<span class="n ${v>=0?'in':'out'}">${v>=0?'+':'−'}${money(Math.abs(v),0)}</span>`;
+  return `<h2 class="ln"><span>What moved it since ${short(a.date)}</span>${sg(d)}</h2><div class="grp">${l.map(([n,v],k)=>`<div style="padding:10px 0${k?';border-top:1px solid var(--line)':''}"><div class="ln"><span>${esc(n)}</span>${sg(v)}</div><span class="bar" style="display:block;height:5px;margin-top:6px"><i style="width:${Math.max(1,Math.abs(v)/mx*100).toFixed(1)}%;background:var(--${v>=0?'in':'out'})"></i></span></div>`).join('')}</div>`;
+}
+const balVal=b=>b.kind==='inrcard'&&b.limit?`${money(left(b))} INR left`:b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?`${money(b.fields[0].value)} left`:money(b.shown)+' SAR';
+// Accounts last compared with the bank a week or more ago.
+let ckOpen=false,ckBusy='';
+const stale=()=>(S.balances||[]).filter(b=>b.account&&(!b.checked||daysTo(b.checked)<=-7));
+function checkBox(){
+  const l=S.full?stale():[];if(!l.length)return '';
+  return `<h2 class="ln"><span>Weekly balance check</span><span class="n">${l.length} to check</span></h2><div class="grp">`+(ckOpen?l.map(b=>`<div class="bill"><span class="ic">${svg(/card/i.test(b.kind)?CARD:/cash/i.test(b.label)?CASH:BANK)}</span><span><span style="font-weight:600">${esc(KSH(b.label))}</span><small>${balVal(b)}${b.checked?' · checked '+short(b.checked):''}</small></span><button data-ckfix="${esc(b.key)}"${ckBusy?' disabled':''}>Fix</button><button data-ckok="${esc(b.key)}"${ckBusy?' disabled':''}>${ckBusy===b.key?'Saving…':'Correct'}</button></div>`).join('')
+    :`<button class="more" data-ckopen>${svg('M5 12.500l4.500 4.500L19 7')}<span>Compare with your bank apps</span>${svg('M6 9l6 6 6-6')}</button>`)+'</div>';
+}
+// After a balance is corrected: how far the entries were from it.
+let gap=null;
+function gapBox(b){
+  if(!gap||gap.key!==b.key)return '';const n=Math.abs(gap.amount),more=gap.amount>0,u=gap.unit;
+  return `<div style="border-radius:14px;background:var(--bg);padding:12px 14px;margin:0 0 12px"><p>That's <b class="${more?'in':'out'}">${money(n)} ${u} ${more?'more':'less'}</b> than your entries said${gap.since?', since the check on '+short(gap.since):''}.</p>${n>=(u==='INR'?250:10)?`<div class="acts" style="padding:10px 0 0"><button data-x="gaplog">Log the difference</button><button data-x="gapno">Leave it</button></div>`:''}</div>`;
+}
+function logGap(){
+  const g=gap,out=g.amount<0;gap=null;reset(out?'Expense':'Income');
+  f.account=S.accounts.find(a=>a.toLowerCase()===g.account.toLowerCase())||'';f.fromCheck=f.account;setCur(g.unit);$('amount').value=Math.abs(g.amount);
+  month=iso(new Date()).slice(0,7);go('add');
+}
+// Fund buys logged without units: they count at what was paid until the units are typed in.
+const waiting=()=>S.entries.filter(e=>e.own&&!e.pending&&e.type==='Expense'&&invOf(e)&&e.account!=='IBKR'&&!e.units);
+let wuOpen='',wuBusy=false;
+const fundName=e=>{const d=clean(e.desc).split(' · ')[0].split(/ via /i)[0].replace(/\s+(sip|lump ?sum|one[- ]time purchase|purchase)$/i,'').trim(),h=(S.holdings||[]).find(x=>x.toLowerCase()===d.toLowerCase());return h||(d.toLowerCase()===e.category.toLowerCase()?'':d)};
+function waitBox(){
+  const l=waiting();if(!l.length)return '';
+  return `<h2 class="ln"><span>Waiting for units</span><span class="n">${money(sum(l),0)} SAR</span></h2><div class="grp">${l.map(e=>{const o=wuOpen===e.id,ri=inrOf(e);
+    return `<button class="row" data-wu="${esc(e.id)}" aria-expanded="${o}"><span class="ic">${svg('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2')}</span><span><span class="ln"><span style="font-weight:600">${esc(fundName(e)||CN(e.category))}</span><span class="n">${money(e.amount)}</span></span><small>${[short(e.date),ri?money(ri,0)+' INR':'',KSH(e.account)].filter(Boolean).map(esc).join(' · ')}. Counted at what you paid. Tap to add the units.</small></span></button>`
+     +(o?`<form class="bed" id="wuform" data-id="${esc(e.id)}"><label for="wu-n">Fund</label><input class="fld" id="wu-n" list="holds2" autocomplete="off" maxlength="120" value="${esc(fundName(e))}"><datalist id="holds2">${(S.holdings||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist><label for="wu-u">Units</label><input class="fld" id="wu-u" inputmode="decimal" autocomplete="off" placeholder="0"><p class="err" id="wuerr" role="alert"></p><div class="row2"><button class="go"${wuBusy?' disabled':''}>${wuBusy?'Saving…':'Save units'}</button><button type="button" data-wux>Cancel</button></div></form>`:'')}).join('')}</div>`;
+}
+// Planned items from the last two months that were neither logged nor ticked. The plan restarts each month from real balances, so they need a new month.
+let carryList=[];
+function unsettled(){
+  const now=iso(new Date()).slice(0,7);
+  return (S.planned||[]).filter(p=>p.month<now&&!/monthly support/i.test(p.name)&&!((S.marks||{})[p.month]||[]).includes('p:'+p.name)).filter(p=>{const g=guess(p.name),n=Math.abs(p.amount);
+    return !S.entries.some(e=>e.date.slice(0,7)>=p.month&&(e.desc.toLowerCase().includes(p.name.toLowerCase())||g&&e.category===g&&Math.abs(e.amount-n)<=n*.03))});
+}
+function carryBox(){
+  const now=iso(new Date()).slice(0,7);carryList=month===now&&S.full?unsettled():[];if(!carryList.length)return '';
+  return `<h2>Planned but not settled</h2><div class="grp">${carryList.map((p,i)=>`<div class="bill" style="flex-wrap:wrap"><span class="ic${p.amount>0?' in':''}">${icon(guess(p.name)||'Other')}</span><span><span class="ln"><span style="font-weight:600">${esc(KSH(p.name))}</span><span class="n ${p.amount>0?'in':'out'}">${p.amount>0?'+':'−'}${money(Math.abs(p.amount),0)}</span></span><small>Planned for ${say(p.month,{month:'long'})}</small></span><span style="display:flex;gap:8px;width:100%;padding-left:57px"><button data-cmv="${i}" style="min-height:44px;padding:0 14px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px">Move to ${say(now,{month:'long'})}</button><button data-cok="${i}" style="min-height:44px;padding:0 14px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px">${p.amount>0?'Got it':'Paid'}</button></span></div>`).join('')}</div>`;
+}
+// Bills and cards due within five days, or already past due, that aren't paid or ticked.
+const SOON=5;
+function dueSoon(){
+  if(!S.full||!S.bills)return [];const m=month;month=iso(new Date()).slice(0,7);
+  try{drawBills();return billList.filter(r=>!r.done&&!r.inflow&&r.due&&r.amount>=1&&daysTo(r.due)<=SOON).sort((a,b)=>a.due<b.due?-1:1)}finally{month=m}
+}
+const dueTxt=d=>{const n=daysTo(d);return n<0?`was due ${short(d)}`:n===0?'due today':n===1?'due tomorrow':`due ${short(d)}, in ${n} days`};
+function dueBar(){
+  if(f.fromCheck)return `<p class="note" style="margin-top:18px">${f.type==='Transfer'?'A transfer moves both balances again, so check them after you save.':`This logs the difference on ${esc(KSH(f.fromCheck))}. The balance you just set stays as it is.`}</p>`;
+  if(f.edit)return '';const l=dueSoon();if(!l.length)return '';
+  return `<button class="grp" id="duego" style="display:block;width:100%;text-align:start;margin-top:18px;padding:12px 16px">${l.slice(0,3).map(r=>`<span class="ln" style="padding:3px 0"><span><b>${esc(r.name)}</b> <span class="warn">${dueTxt(r.due)}</span></span><span class="n">${money(r.card?r.amount:r.amount-r.paid,0)}${r.unit==='INR'?' INR':''}</span></span>`).join('')}${l.length>3?`<small style="color:var(--soft)">and ${l.length-3} more</small>`:''}</button>`;
+}
 // Net worth trend: dates, value lines, and the start, lowest, highest and latest values labelled.
 function nwChart(h){
   if(!h||h.length<2)return '';
@@ -804,6 +884,7 @@ function nwChart(h){
   </svg>
   <p class="hint">${Math.abs(d)<.5?'No change':`${d>0?'Up':'Down'} ${money(Math.abs(d),0)} SAR`} in ${span} ${span===1?'day':'days'}${Math.abs(d)<.5?'':`, from ${neg(a.value)} to ${neg(z.value)}`}.${best?' '+best:''}${top?' '+top:''}</p>`;
 }
+const nwRange=()=>{const h=S.history||[];return h.length>1&&-daysTo(h[0].date)>35?`<div class="seg" id="nwr" style="margin-top:14px">${[[30,'30 days'],[90,'90 days'],[0,'All']].map(([v,t])=>`<button data-r="${v}" aria-pressed="${nwR===v}">${t}</button>`).join('')}</div>`:''};
 function balForm(b){
   const av=b.kind==='inrcard'&&b.limit,fs=av?[{name:'avail',label:'Available',unit:'INR',value:left(b)}]:b.fields;
   return `<form class="bed" data-k="${esc(b.key)}"${av?` data-lim="${b.limit}"`:''}>${fs.map(x=>`<label for="bf-${x.name}">${esc(x.label)}${/card/.test(b.kind)&&x.name==='avail'?' to spend now':''}</label><div class="bu"><input class="fld" id="bf-${x.name}" name="${x.name}" inputmode="decimal" autocomplete="off" value="${x.value}"><span>${x.unit}</span></div>`).join('')}
@@ -812,10 +893,11 @@ function balForm(b){
 }
 function drawBal(){
   const nw=S.netWorth;
-  $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth</p>`}${nwChart(S.history)}`;
+  $('h-bal').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Balances</h1>${nw==null?'':`<p class="n big">${nw<0?'−':''}${money(Math.abs(nw),0)}</p><p>SAR net worth</p>`}${nwChart(hist())}${nwRange()}`;
+  $('nwwhy').innerHTML=S.full?nwWhy():'';$('ckbox').innerHTML=checkBox();$('bkup').textContent=S.backup?`Backup of the sheet saved ${short(S.backup)}`:'';
   $('planc').innerHTML=S.full?planChart():'';$('cardlim').innerHTML=cardChart();
   const groups=[...new Set(S.balances.map(b=>b.group))].sort((a,b)=>(ORDER.indexOf(a)+99)%99-(ORDER.indexOf(b)+99)%99);
-  const val=b=>b.kind==='inrcard'&&b.limit?`${money(left(b))} INR left`:b.kind==='inr'||b.kind==='inrcard'?`${money(b.fields[0].value)} INR`:b.kind==='card'?`${money(b.fields[0].value)} left`:money(b.shown);
+  const val=b=>balVal(b).replace(/ SAR$/,'');
   const sub=b=>b.kind==='card'?`${money(b.shown)} owed`:b.kind==='inrcard'?(b.limit?`${money(b.fields[0].value)} INR owed`:`${money(b.shown)} SAR`):b.kind==='inr'?`${money(b.shown)} SAR`:'';
   const ico=b=>svg(/card/i.test(b.kind)?CARD:/cash/i.test(b.label)?CASH:BANK);
   const owes=g=>/card|owe/i.test(g);
@@ -823,7 +905,7 @@ function drawBal(){
     return `<h2 class="ln"><span>${esc(KSH(g))}</span><span class="n">${money(t,0)} SAR${owes(g)?' owed':''}</span></h2><div class="grp">`+bs.map(b=>{
     const o=bopen===b.key,cbl=/card/.test(b.kind)&&cardBill(b.account),dd=cbl&&dueOf(cbl),line=[sub(b),dd?'Due '+short(dd):'',checked(b)].filter(Boolean).join('. ');
     return `<button class="row" data-b="${esc(b.key)}" aria-expanded="${o}"><span class="ic">${ico(b)}</span><span><span class="ln"><span style="font-weight:600">${esc(KSH(b.label))}</span><span class="n">${val(b)}</span></span>${line?`<small>${line}</small>`:''}</span></button>`+
-    (o?`<div class="acct">${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button>${cbl?`<span class="note" style="margin:0;align-self:center">Due${dayPick(cbl)}</span>`:''}</div>`}${b.account?txList(b):''}</div>`:'');}).join('')+'</div>'}).join('')+invBal();
+    (o?`<div class="acct">${bedit===b.key?'':gapBox(b)}${bedit===b.key?balForm(b):`<div class="acts"><button data-x="fix">Correct balance</button>${cbl?`<span class="note" style="margin:0;align-self:center">Due${dayPick(cbl)}</span>`:''}</div>`}${b.account?txList(b):''}</div>`:'');}).join('')+'</div>'}).join('')+invBal();
 }
 // App PINs: Burhan can change anyone's PIN. The new PIN is typed here and goes only to the sheet.
 let pinOpen=null,pinBusy=false;
@@ -832,22 +914,23 @@ function drawPins(){const el=$('pins');if(!el)return;const ps=S.full?S.people||[
    (pinOpen===p?`<form class="bed" id="pinset"><label for="np1">New PIN for ${esc(p)}</label><input class="fld" id="np1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><label for="np2">Type it again</label><input class="fld" id="np2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"><p class="note">6 to 12 digits. Not a run like 123456 or 987654, and not the same digit over and over.${p===S.who?' This device stays signed in.':' '+esc(p)+' will need it the next time the app asks.'}</p><p class="err" id="pinerr2" role="alert"></p><div class="row2"><button class="go"${pinBusy?' disabled':''}>${pinBusy?'Saving…':'Save PIN'}</button><button type="button" data-pin="">Cancel</button></div></form>`:'')).join('')+'</div>'}
 // Investing on Balances: IBKR cash and what the investments are worth now. Each row opens the Invest screen.
 function invBal(){
-  const I=S.invest;if(!I)return '';const v=I.list.reduce((t,h)=>t+h.value,0),c=I.list.reduce((t,h)=>t+h.cost,0),g=v-c;
-  return `<h2 class="ln"><span>Investing</span><span class="n">${money(v+I.ibkrSar,0)} SAR</span></h2><div class="grp">`
+  const I=S.invest;if(!I)return '';const wt=waiting(),wv=sum(wt),v=I.list.reduce((t,h)=>t+h.value,0),c=I.list.reduce((t,h)=>t+h.cost,0),g=v-c;
+  return `<h2 class="ln"><span>Investing</span><span class="n">${money(v+wv+I.ibkrSar,0)} SAR</span></h2><div class="grp">`
    +`<button class="row" data-inv><span class="ic">${svg(ICON['IBKR transfer'])}</span><span><span class="ln"><span style="font-weight:600">IBKR cash</span><span class="n">${money(I.ibkrUsd)} USD</span></span><small>${money(I.ibkrSar)} SAR, waiting to be invested</small></span></button>`
-   +`<button class="row" data-inv><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">Investments</span><span class="n">${money(v)}</span></span><small>${I.list.length} ${I.list.length===1?'fund':'funds'} · cost ${money(c,0)} · <span class="${g>=0?'in':'out'}">${g>=0?'+':'−'}${money(Math.abs(g),0)}</span></small></span></button></div>`;
+   +`<button class="row" data-inv><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">Investments</span><span class="n">${money(v)}</span></span><small>${I.list.length} ${I.list.length===1?'fund':'funds'} · cost ${money(c,0)} · <span class="${g>=0?'in':'out'}">${g>=0?'+':'−'}${money(Math.abs(g),0)}</span></small></span></button>`
+   +(wt.length?`<button class="row" data-inv><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">Waiting for units</span><span class="n">${money(wv)}</span></span><small>${wt.length} fund ${wt.length===1?'buy':'buys'}, counted at what you paid</small></span></button>`:'')+'</div>';
 }
 // The Invest screen: each fund's value, cost and gain, and its price. Prices that the sheet looks up update by themselves; the others can be typed here.
 let ivOpen=null,ivBusy=false;
 function drawInv(){
   const I=S.invest,l=I.list,v=l.reduce((t,h)=>t+h.value,0),c=l.reduce((t,h)=>t+h.cost,0),g=v-c,pc=c?g/c*100:0;
   const sg=x=>`<span class="${x>=0?'in':'out'}">${x>=0?'+':'−'}${money(Math.abs(x),0)}</span>`;
-  $('h-inv').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Investments</h1><p class="n big">${money(v+I.ibkrSar,0)}</p><p>SAR in funds and IBKR cash</p>`;
+  $('h-inv').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Investments</h1><p class="n big">${money(v+sum(waiting())+I.ibkrSar,0)}</p><p>SAR in funds and IBKR cash</p>`;
   const rows=l.map(h=>{const gn=h.value-h.cost,o=ivOpen===h.name&&!h.auto,pr=h.auto?`Price updates by itself${h.updated?', last '+short(h.updated):''}`:h.est!=null?`Estimated at ${+(h.est*100).toFixed(2)}% a year from ${money(h.base,4)} on ${short(h.updated)}. Tap to correct.`:`Price typed ${h.updated?short(h.updated):'by hand'}`;
     return `<button class="row" data-iv="${esc(h.name)}" aria-expanded="${o}"><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">${esc(h.name)}</span><span class="n">${money(h.value)}</span></span><small>${esc(h.platform)} · ${money(h.units,h.units%1?4:0)} units · cost ${money(h.cost,0)} · ${sg(gn)}${h.cost?` (${(gn/h.cost*100).toFixed(1)}%)`:''}</small><small>${pr}</small></span></button>`
      +(o?`<form class="bed" id="ivform" data-n="${esc(h.name)}"><label for="iv-price">Current price per unit</label><div class="bu"><input class="fld" id="iv-price" inputmode="decimal" autocomplete="off" value="${h.price}"><span>SAR</span></div><p class="err" id="iverr" role="alert"></p><div class="row2"><button class="go"${ivBusy?' disabled':''}>${ivBusy?'Saving…':'Save price'}</button><button type="button" data-ivx>Cancel</button></div></form>`:'');}).join('');
   const ready=(I.ready||[]).map(p=>`<p class="note">${esc(p.name)}: ${money(p.price)} SAR a unit${p.updated?' on '+short(p.updated):''}. Its price will update by itself once you buy it; pick this name when you log the purchase.</p>`).join('');
-  $('invs').innerHTML=`<div class="kp" style="margin-top:18px"><div><span class="n">${money(c,0)}</span>SAR invested</div><div><span class="n">${sg(g)}</span>${c?pc.toFixed(1)+'% ':''}gain or loss</div></div>`
+  $('invs').innerHTML=`<div class="kp" style="margin-top:18px"><div><span class="n">${money(c,0)}</span>SAR invested</div><div><span class="n">${sg(g)}</span>${c?pc.toFixed(1)+'% ':''}gain or loss</div></div>`+waitBox()
    +`<h2>Funds</h2><div class="grp">${rows||'<p class="note">No funds yet.</p>'}</div>${ready}`
    +`<h2>IBKR cash</h2><div class="grp"><div class="row"><span class="ic">${svg(ICON['IBKR transfer'])}</span><span><span class="ln"><span style="font-weight:600">Waiting to be invested</span><span class="n">${money(I.ibkrUsd)} USD</span></span><small>${money(I.ibkrSar)} SAR${I.ibkrRate?` · you paid ${I.ibkrRate.toFixed(4)} SAR a dollar on average`:''}</small></span></div></div>`;
 }
@@ -885,6 +968,7 @@ $('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('date').addEventListener('change',()=>{f.day='x';drawAdd()});
 $('watchsel').addEventListener('change',e=>{f.watch=e.target.value;drawSave()});
 for(const i of ['amount','desc','wname','usd','hold','units','rcv'])$(i).addEventListener('input',drawSave);
+$('duebar').addEventListener('click',e=>{if(e.target.closest('#duego')){month=iso(new Date()).slice(0,7);go('month')}});
 $('cancel').addEventListener('click',()=>{reset();go('list')});
 $('save').addEventListener('click',async()=>{
   const c=f.category,n=sar(),d=dateOf(),ib=buying();
@@ -897,7 +981,7 @@ $('save').addEventListener('click',async()=>{
   if(watch&&!desc)desc=watch;
   if((ib||fundy()&&$('hold').value.trim())&&!desc)desc='Bought '+$('hold').value.trim();
   const rs=inr(),typed=amount();
-  const x={id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib||fundy()?$('hold').value.trim():'',units:ib||fundy()?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
+  const x={...(f.fromCheck&&f.account===f.fromCheck&&f.type!=='Transfer'?{fromCheck:true}:{}),id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib||fundy()?$('hold').value.trim():'',units:ib||fundy()?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   let ok=false,queued=false;
   try{setState(await call('save',x));ok=true}catch(e){
@@ -912,7 +996,14 @@ $('save').addEventListener('click',async()=>{
 });
 $('bals').addEventListener('click',e=>{if(bbusy)return;if(e.target.closest('[data-inv]'))return go('inv');const b=e.target.closest('[data-b]'),x=e.target.closest('[data-x]');
   if(b){bopen=bopen===b.dataset.b?null:b.dataset.b;bedit=null;drawBal();return}
-  if(!x)return;bedit=x.dataset.x==='fix'?bopen:null;drawBal();const i=$('bals').querySelector('.bed input');if(i){i.focus();i.select()}});
+  if(!x)return;if(x.dataset.x==='gaplog')return logGap();if(x.dataset.x==='gapno'){gap=null;return drawBal()}bedit=x.dataset.x==='fix'?bopen:null;drawBal();const i=$('bals').querySelector('.bed input');if(i){i.focus();i.select()}});
+$('h-bal').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){nwR=+b.dataset.r;drawBal()}});
+$('ckbox').addEventListener('click',async e=>{if(ckBusy||bbusy)return;if(e.target.closest('[data-ckopen]')){ckOpen=true;return drawBal()}
+  const fx=e.target.closest('[data-ckfix]'),ok=e.target.closest('[data-ckok]');
+  if(fx){bopen=bedit=fx.dataset.ckfix;gap=null;drawBal();const i=$('bals').querySelector('.bed input');if(i){i.scrollIntoView({block:'center'});i.focus();i.select()}return}
+  if(!ok)return;const b=S.balances.find(x=>x.key===ok.dataset.ckok);if(!b)return;ckBusy=b.key;$('ckbox').innerHTML=checkBox();
+  try{setState(await call('balance',{key:b.key,fields:Object.fromEntries(b.fields.map(x=>[x.name,String(x.value)]))}))}catch(x){ckBusy='';if(x.locked)return lock(x.message);drawBal();return toast(x.message)}
+  ckBusy='';draw();toast(KSH(b.label)+' checked')});
 $('pins').addEventListener('click',e=>{const b=e.target.closest('[data-pin]');if(!b||pinBusy)return;pinOpen=b.dataset.pin&&pinOpen!==b.dataset.pin?b.dataset.pin:null;drawPins();if(pinOpen)$('np1').focus()});
 $('pins').addEventListener('submit',async e=>{e.preventDefault();if(pinBusy)return;const a=$('np1').value.trim(),c=$('np2').value.trim(),who=pinOpen;
   const err=!/^\d{6,12}$/.test(a)?'Use 6 to 12 digits.':a!==c?'The two PINs are different.':'';if(err){$('pinerr2').textContent=err;return}
@@ -927,20 +1018,30 @@ $('bals').addEventListener('submit',async e=>{
     delete fields.avail;fields.owed=(Math.round((lim-a)*100)/100).toFixed(2);const b=S.balances.find(x=>x.key===fm.dataset.k);msg=`${KSH(b.label)}: ${money(a)} INR left`}
   bbusy=true;drawBal();
   try{setState(await call('balance',{key:fm.dataset.k,fields}))}catch(x){bbusy=false;if(x.locked)return lock(x.message);drawBal();$('berr').textContent=x.message;return}
-  bbusy=false;bedit=null;const d=S.done||{};draw();
-  toast(msg||d.message||'Balance updated',async()=>{try{setState(await call('undoBalance'));draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
+  bbusy=false;bedit=null;const d=S.done||{};gap=d.gap&&Math.abs(d.gap.amount)>=1?d.gap:null;draw();
+  toast(msg||d.message||'Balance updated',async()=>{try{setState(await call('undoBalance'));gap=null;draw();toast((S.done||{}).message||'Balance put back')}catch(x){x.locked?lock(x.message):toast(x.message)}});
 });
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('toast').hidden=true;if(f.edit)reset();go(b.dataset.v)}});
 $('h-month').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const[y,m]=month.split('-').map(Number);month=iso(new Date(y,m-1+ +b.dataset.m,1)).slice(0,7);open=null;dayOn=0;planOpen=false;planEdit=null;drawMonth()}});
 $('h-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b){only=b.dataset.v;open=null;drawList()}});
+$('carry').addEventListener('click',async e=>{const m=e.target.closest('[data-cmv]'),k=e.target.closest('[data-cok]');if(!m&&!k||mbusy)return;const b=m||k,p=carryList[+(m?m.dataset.cmv:k.dataset.cok)];
+  if(k)return markBill({key:'p:'+p.name,mm:p.month,name:p.name,inflow:p.amount>0},true,k);
+  mbusy=true;b.disabled=true;b.textContent='Moving…';const now=iso(new Date()).slice(0,7);
+  try{setState(await call('editPlan',{row:p.row,name:p.name,newName:p.name,month:now,amount:p.amount}))}catch(x){mbusy=false;if(x.locked)return lock(x.message);draw();return toast(x.message)}
+  mbusy=false;draw();toast(KSH(p.name)+' moved to '+say(now,{month:'long'}))});
 $('v-month').addEventListener('click',e=>{if(e.target.closest('#planadd')){planOpen=true;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};drawMonth();const i=$('pl-name');if(i)i.focus();return}
   const ed=e.target.closest('[data-ed]');if(ed){const p=billList[+ed.dataset.ed].plan;planOpen=false;planEdit={row:p.row,name:p.name,month:p.month,app:/^Added in the app/.test(p.note||''),calc:!!p.calc};planDraft={name:p.name,amount:String(Math.abs(p.amount)),dir:p.amount>0?'in':'out',month:p.month};drawMonth();const i=$('pl-amt');if(i)i.focus();return}
   const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='rm')return removePlan(pl);if(pl.dataset.pl==='cancel'){planOpen=false;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
   const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('q').addEventListener('input',drawList);
-$('invs').addEventListener('click',e=>{if(ivBusy)return;if(e.target.closest('[data-ivx]')){ivOpen=null;return drawInv()}const r=e.target.closest('[data-iv]');if(!r)return;const h=S.invest.list.find(x=>x.name===r.dataset.iv);
+$('invs').addEventListener('click',e=>{if(ivBusy||wuBusy)return;if(e.target.closest('[data-wux]')){wuOpen='';return drawInv()}const wu=e.target.closest('[data-wu]');if(wu){wuOpen=wuOpen===wu.dataset.wu?'':wu.dataset.wu;ivOpen=null;drawInv();const i=$('wu-u');if(i)i.focus();return}if(e.target.closest('[data-ivx]')){ivOpen=null;return drawInv()}const r=e.target.closest('[data-iv]');if(!r)return;const h=S.invest.list.find(x=>x.name===r.dataset.iv);
   if(h&&h.auto){toast(`${h.name} gets its price by itself`);return}ivOpen=ivOpen===r.dataset.iv?null:r.dataset.iv;drawInv();const i=$('iv-price');if(i){i.focus();i.select()}});
-$('invs').addEventListener('submit',async e=>{e.preventDefault();if(ivBusy)return;const fm=e.target,v=$('iv-price').value.replace(/[,\s]/g,'');
+$('invs').addEventListener('submit',async e=>{e.preventDefault();if(ivBusy||wuBusy)return;const fm=e.target;
+  if(fm.id==='wuform'){const holding=$('wu-n').value.trim(),un=$('wu-u').value.replace(/[,\s]/g,''),er=!holding?'Enter the fund.':!/^\d+(\.\d{1,8})?$/.test(un)||!(+un>0)?'Enter the units from your statement.':'';if(er){$('wuerr').textContent=er;return}
+    wuBusy=true;fm.querySelector('.go').disabled=true;fm.querySelector('.go').textContent='Saving…';
+    try{setState(await call('addUnits',{id:fm.dataset.id,holding,units:+un}))}catch(x){wuBusy=false;if(x.locked)return lock(x.message);fm.querySelector('.go').disabled=false;fm.querySelector('.go').textContent='Save units';$('wuerr').textContent=x.message;return}
+    wuBusy=false;wuOpen='';draw();toast((S.done||{}).message||'Units saved');return}
+  const v=$('iv-price').value.replace(/[,\s]/g,'');
   if(!/^\d+(\.\d{1,4})?$/.test(v)||!(+v>0)){$('iverr').textContent='Enter a price above 0, with up to four decimals.';return}
   ivBusy=true;drawInv();try{setState(await call('setPrice',{name:fm.dataset.n,price:+v}))}catch(x){ivBusy=false;if(x.locked)return lock(x.message);drawInv();$('iverr').textContent=x.message;return}
   ivBusy=false;ivOpen=null;draw();toast((S.done||{}).message||'Price saved')});
@@ -974,7 +1075,7 @@ async function start(){
   token=store.get('tok');if(!token)return lock();
   let cached=null;try{cached=JSON.parse(store.get('state')||'null')}catch(e){}
   if(cached&&!S){setState(cached);offline=true;show()}
-  try{setState(await call('state'));show();flush()}catch(e){if(e.locked)return lock(e.message);
+  try{setState(await call('state'));show();flush();if(S.full&&(!S.backup||daysTo(S.backup)<=-8))call('backup').then(r=>{if(r.backup){S.backup=r.backup;if(view==='bal')drawBal()}}).catch(()=>{})}catch(e){if(e.locked)return lock(e.message);
     if(S){offline=true;draw();return}
     const b=document.createElement('button');b.className='go';b.textContent='Try again';b.style.marginTop='16px';b.onclick=start;$('load').textContent=e.message;$('load').append(b)}
 }
