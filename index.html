@@ -459,7 +459,7 @@ function drawMonth(){
    <div class="days">${per.map((v,i)=>`<button data-d="${i+1}" ${on(i+1,d)} aria-label="${i+1}: ${money(v)}"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i></button>`).join('')}</div><div class="axis"><span>1</span><span>8</span><span>15</span><span>22</span><span>29</span></div>`:'';
   const ip=ibPool(),ibr=ip&&ip.b.category,row=([c,b],p)=>{const ib=c===ibr&&b,s=ib?sum(es.filter(e=>e.type==='Expense'&&e.category===c&&e.account!=='IBKR'))+ip.share(month):spent(c,month),l=es.filter(e=>e.category===c&&e.type==='Expense');
     const buy=ib&&ip.all.filter(e=>e.date.startsWith(month)),bt=buy&&sum(buy),cov=ib&&(bt||ip.share(month))?ip.covered(month):'',prev=ib&&!bt&&ip.share(month)?ip.all.filter(e=>e.date.slice(0,7)<month).pop():null;
-    const nxt=m=>{const[y,mm]=m.split('-').map(Number);return iso(new Date(y,mm,1)).slice(0,7)},sm=m=>say(m,{month:'short'}),span=(a,z)=>!z||z<=a?sm(a):nxt(a)===z?sm(a)+' and '+sm(z):sm(a)+' to '+sm(z),part=z=>{const n=z&&nxt(z),v=n?ip.share(n):0;return v>=1?`, and ${money(v,0)} of ${sm(n)}`:''};
+    const nxt=m=>{const[y,mm]=m.split('-').map(Number);return iso(new Date(y,mm,1)).slice(0,7)},sm=m=>say(m,{month:'short'}),span=(a,z)=>!z||z<=a?sm(a):nxt(a)===z?sm(a)+' and '+sm(z):sm(a)+' to '+sm(z),part=z=>{const n=z&&nxt(z),v=n&&!(ip.from&&n>=ip.from)?ip.share(n):0;return v>=1?`, and ${money(v,0)} of ${sm(n)}`:''};
     const ibn=bt?`Your ${say(buy[0].date,{day:'numeric',month:'short'})} IBKR buy of ${money(bt,0)} covers ${span(month,cov)}${part(cov)}. This month counts ${money(ip.share(month),0)} of it.`:prev?`Includes ${money(ip.share(month),0)} of your ${say(prev.date,{day:'numeric',month:'short'})} IBKR buy.`:'';
     return `<button class="row" data-c="${esc(c)}" aria-expanded="${open===c}"><span class="ic">${icon(c)}</span><span><span class="ln"><span>${esc(CN(c))}</span><span><span class="n">${money(s,0)}</span> <span style="color:var(--soft)">${b?'of '+money(b,0):'no budget'}</span></span></span>${b?bar(s,b,p):''}${b&&s>b+.5?`<small class="out">${money(s-b,0)} over</small>`:''}${ibn?`<small>${ibn}</small>`:''}</span></button>`+
      (open===c?`<div class="sub">${l.map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(KSH(e.desc.trim())||e.account)}</span><span class="n out">−${money(e.amount)}</span></span>`).join('')||'<span class="note">Nothing this month</span>'}</div>`:'')};
@@ -498,12 +498,16 @@ const dd=d=>`${ord(+d.slice(8))} ${say(d,{month:'short'})}`;
 const mi=x=>{const[y,m]=x.split('-').map(Number);return y*12+m};
 // A later month pays the due date after the one this month pays, so January pays 1 Feb when December pays 1 Jan.
 const futDue=(b,m)=>{const c=cycles(b),[ny,nm]=c.next.split('-').map(Number);return dueIn(b,ny,nm-1+mi(m)-mi(iso(new Date()).slice(0,7)))};
-// IBKR is bought every few months. Each month gets the bill's amount from the pooled purchases, from the plan's first month.
+// IBKR: buys before "IBKR monthly from" (Settings) are spread over the months from the plan's first month up to it.
+// From that month on, each month counts only its own buys, so an extra buy never moves a later month.
+// Without that setting, all buys are pooled from the plan's first month.
 function ibPool(){const b=(S.bills||[]).find(x=>x.account==='IBKR'&&x.amount);if(!b)return null;
-  const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&e.account==='IBKR'),start=Object.keys(S.plan||{}).sort()[0]||iso(new Date()).slice(0,7);
-  const upto=m=>sum(all.filter(e=>e.date.slice(0,7)<=m)),share=m=>Math.max(0,Math.min(b.amount,upto(m)-b.amount*Math.max(0,mi(m)-mi(start))));
-  const covered=m=>{let k=m,last='';for(let i=0;i<36;i++){if(share(k)<b.amount*.97)break;last=k;const[y,mm]=k.split('-').map(Number);k=iso(new Date(y,mm,1)).slice(0,7)}return last};
-  return{b,all,share,covered}}
+  const all=S.entries.filter(e=>e.type==='Expense'&&e.category===b.category&&e.account==='IBKR'),start=Object.keys(S.plan||{}).sort()[0]||iso(new Date()).slice(0,7),from=S.ibFrom&&S.ibFrom>start?S.ibFrom:'';
+  const upto=m=>sum(all.filter(e=>e.date.slice(0,7)<=m)),pooled=m=>Math.max(0,Math.min(b.amount,upto(m)-b.amount*Math.max(0,mi(m)-mi(start))));
+  const pre=from?sum(all.filter(e=>e.date.slice(0,7)<from)):0,n=from?Math.max(1,mi(from)-mi(start)):1;
+  const share=m=>!from?pooled(m):m<start?0:m<from?Math.min(b.amount,pre/n):Math.min(b.amount,sum(all.filter(e=>e.date.startsWith(m))));
+  const covered=m=>{let k=m,last='';for(let i=0;i<36;i++){if(share(k)<b.amount*.97||from&&(m>=from?k!==m:k>=from))break;last=k;const[y,mm]=k.split('-').map(Number);k=iso(new Date(y,mm,1)).slice(0,7)}return last};
+  return{b,all,share,covered,from}}
 const invOf=e=>/^(Investment|India SIP)$/.test(e.category);
 let planOpen=false,planBusy=false,planEdit=null,planDraft={name:'',amount:'',dir:'out',month:''};
 const planMonths=()=>{const now=iso(new Date()).slice(0,7),end=Object.keys(S.plan||{}).sort().pop()||now,l=[];let[y,m]=now.split('-').map(Number);for(let k=iso(new Date(y,m-1,1)).slice(0,7);k<=end&&l.length<60;k=iso(new Date(y,m-1+l.length,1)).slice(0,7))l.push(k);return l};
@@ -544,9 +548,9 @@ function drawBills(){
       const sum=l=>l.reduce((t,e)=>t+inr(e,b.currency),0),ok=l=>sum(l)>=b.amount*.97;
       let r;
       if(ib){
-        // Bought every few months: what goes beyond this month's amount covers the months after it.
+        // IBKR: see ibPool for which months a buy covers.
         const mi=x=>{const[y,m]=x.split('-').map(Number);return y*12+m},start=Object.keys(S.plan||{}).sort()[0]||month,k=Math.max(0,mi(month)-mi(start));
-        const upto=sum(all.filter(e=>e.date.slice(0,7)<=month)),got=Math.max(0,Math.min(b.amount,upto-b.amount*k)),hit=all.filter(e=>e.date.startsWith(month)),auto=got>=b.amount*.97;
+        const ipb=ibPool(),upto=sum(all.filter(e=>e.date.slice(0,7)<=month)),got=ipb&&ipb.b===b?ipb.share(month):Math.max(0,Math.min(b.amount,upto-b.amount*k)),hit=all.filter(e=>e.date.startsWith(month)),auto=got>=b.amount*.97;
         const before=all.find(e=>e.date.slice(0,7)<month);
         r={hit,auto,mm:month,due:'',got,carry:auto&&!ok(hit)&&before?before.date:''};r.marked=!r.auto&&marks(month).includes(key);
       }else if(cy){
