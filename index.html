@@ -772,11 +772,37 @@ function paceChart(per,tot,upto,days){
   <p class="hint" style="display:flex;gap:16px;flex-wrap:wrap"><span><b style="color:${col}">━</b> Spent</span><span><b style="color:var(--soft)">┅</b> Budget pace</span></p>
   <p class="hint">${money(spent,0)} SAR spent by day ${upto}. The budget allows ${money(should,0)} by then${upto===days?'':` and ${money(tot,0)} for the month`}.</p>`;
 }
+// Net worth trend: dates, value lines, and the start, lowest, highest and latest values labelled.
 function nwChart(h){
   if(!h||h.length<2)return '';
-  const W=300,H=72,v=h.map(x=>x.value),lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,d=v[v.length-1]-v[0];
-  const pts=h.map((x,i)=>`${(i/(h.length-1)*W).toFixed(1)},${(H-5-(x.value-lo)/r*(H-10)).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:72px;margin-top:16px;display:block" role="img" aria-label="Net worth from ${short(h[0].date)} to today"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><p class="hint">${d>=0?'Up':'Down'} ${money(Math.abs(d),0)} SAR since ${short(h[0].date)}</p>`;
+  const neg=(n,d=0)=>(n<0?'−':'')+money(Math.abs(n),d),day=s=>Date.UTC(...s.split('-').map((p,i)=>i===1?p-1:+p))/864e5;
+  const a=h[0],z=h[h.length-1],v=h.map(p=>p.value),lo=Math.min(...v),hi=Math.max(...v),t0=day(a.date),span=day(z.date)-t0||1;
+  // Round steps for the value lines, with room above and below for the labels.
+  const raw=Math.max(hi-lo,1)*1.5/3,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(k=>k*mag).find(s=>s>=raw),pad=Math.max(hi-lo,1)*.26,y0=lo-pad,y1=hi+pad;
+  const grid=[];for(let g=Math.ceil(y0/step)*step;g<=y1;g+=step)grid.push(Math.round(g));
+  const kk=g=>g&&step>=1000?neg(g/1000)+'k':neg(g);
+  const W=340,H=178,L=6,R=step>=1000?46:62,T=8,B=24,f=n=>n.toFixed(1),x=s=>L+6+(day(s)-t0)/span*(W-L-R-12),y=n=>T+(y1-n)/(y1-y0)*(H-T-B);
+  const pts=h.map(p=>f(x(p.date))+','+f(y(p.value))).join(' ');
+  // A label goes on the side of its point where the line isn't.
+  const near=(p,dir)=>{const c=h.filter(q=>(day(q.date)-day(p.date))*dir>0&&Math.abs(x(q.date)-x(p.date))<80);return c.length?c.reduce((s,q)=>s+q.value,0)/c.length:h[dir>0?1:h.length-2].value};
+  const lab=(p,up,an,txt,big)=>`<text x="${f(an==='start'?x(p.date)-4:an==='end'?x(p.date)+4:Math.max(L+34,Math.min(W-R-34,x(p.date))))}" y="${f(y(p.value)+(up?-10:20))}" text-anchor="${an}" style="fill:#fff;font-weight:${big?800:600};paint-order:stroke;stroke:var(--band);stroke-width:4px;stroke-linejoin:round">${txt}</text>`;
+  const aUp=near(a,1)<=a.value,zUp=near(z,-1)<=z.value,min=h.find(p=>p.value===lo),max=h.find(p=>p.value===hi),clear=(p,up)=>!(up===aUp&&x(p.date)-x(a.date)<84)&&!(up===zUp&&x(z.date)-x(p.date)<84);
+  const ends=p=>p===a||p===z,showMin=!ends(min)&&clear(min,false),showMax=!ends(max)&&clear(max,true);
+  // Up to four dates along the bottom: the first and last always, the others evenly between.
+  const n=Math.min(4,span+1),yr=span>330,dt=k=>new Date((t0+k)*864e5).toISOString().slice(0,10),ticks=[...new Set([...Array(n).keys()].map(i=>Math.round(i*span/(n-1))))];
+  const lbl=s=>yr?mshort(s.slice(0,7)):short(s),d=z.value-a.value;
+  const full=s=>short(s)+(s.slice(0,4)===z.date.slice(0,4)?'':' '+s.slice(0,4)),best=min!==a&&min!==z&&`Lowest was ${neg(lo)} on ${full(min.date)}.`,top=max!==a&&max!==z&&`Highest was ${neg(hi)} on ${full(max.date)}.`;
+  const same=a.date.slice(0,7)===z.date.slice(0,7),from=same?+a.date.slice(8):short(a.date)+(a.date.slice(0,4)===z.date.slice(0,4)?'':' '+a.date.slice(0,4));
+  return `<p class="ln" style="margin-top:24px;font-weight:700"><span>Net worth, ${from} to ${short(z.date)} ${z.date.slice(0,4)}</span><span class="n" style="font-size:15px">${Math.abs(d)<.5?'no change':(d>0?'+':'−')+money(Math.abs(d),0)}</span></p>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:6px;display:block;font-size:12px" role="img" aria-label="Net worth from ${neg(a.value)} SAR on ${short(a.date)} to ${neg(z.value)} SAR on ${short(z.date)}">
+   ${grid.map(g=>`<line x1="${L}" x2="${W-R}" y1="${f(y(g))}" y2="${f(y(g))}" stroke="#fff" stroke-opacity=".22"/><text x="${W-R+6}" y="${f(y(g)+4)}" style="fill:#ffffffbf">${kk(g)}</text>`).join('')}
+   <polyline points="${pts}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+   ${h.length<=31?h.map(p=>`<circle cx="${f(x(p.date))}" cy="${f(y(p.value))}" r="2.2" fill="#fff"/>`).join(''):''}
+   <circle cx="${f(x(z.date))}" cy="${f(y(z.value))}" r="4.5" fill="#fff"/>
+   ${lab(a,aUp,'start',neg(a.value))}${showMin?lab(min,false,'middle',neg(lo)):''}${showMax?lab(max,true,'middle',neg(hi)):''}${lab(z,zUp,'end',neg(z.value),1)}
+   ${ticks.map((k,i)=>`<text x="${f(x(dt(k)))}" y="${H-5}" text-anchor="${i===0?'start':i===ticks.length-1?'end':'middle'}" style="fill:#ffffffbf">${lbl(dt(k))}</text>`).join('')}
+  </svg>
+  <p class="hint">${Math.abs(d)<.5?'No change':`${d>0?'Up':'Down'} ${money(Math.abs(d),0)} SAR`} in ${span} ${span===1?'day':'days'}${Math.abs(d)<.5?'':`, from ${neg(a.value)} to ${neg(z.value)}`}.${best?' '+best:''}${top?' '+top:''}</p>`;
 }
 function balForm(b){
   const av=b.kind==='inrcard'&&b.limit,fs=av?[{name:'avail',label:'Available',unit:'INR',value:left(b)}]:b.fields;
