@@ -41,6 +41,9 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .band .ros{right:-170px;top:-90px;opacity:.26}
 .top{display:flex;justify-content:space-between;align-items:center;font-size:15px;min-height:44px}
 .top button{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
+#who{flex:1}.top #tripbtn{width:auto;max-width:62%;display:flex;align-items:center;margin-right:6px;font-size:15px;color:#ffffffd9}
+#tripbtn span{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 6px;border-radius:16px}#tripbtn svg{width:19px;height:19px}#tripbtn i{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tripbtn[aria-pressed=true]{color:var(--band)}#tripbtn[aria-pressed=true] span{background:#fff;padding:0 13px 0 10px;font-weight:700}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .pend{color:#9a6a00;margin:-6px 0 8px 52px;font-size:13px}
 .grp{background:var(--fill);border-radius:20px;padding:2px 14px}.grp .ic{background:var(--bg)}.grp .bar{background:color-mix(in srgb,var(--line) 70%,var(--bg))}
@@ -84,7 +87,7 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 #unit:disabled{background:none;cursor:default}
 </style>
 <header class="band"><svg class="ros" viewBox="-100 -100 200 200" aria-hidden="true"></svg><div class="wrap">
-  <div class="top"><span id="who"></span><button id="out" aria-label="Lock the app"><svg class="i" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg></button></div>
+  <div class="top"><span id="who"></span><button id="tripbtn" hidden></button><button id="out" aria-label="Lock the app"><svg class="i" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg></button></div>
   <section id="h-add">
     <div class="seg" id="types"><button data-v="Expense">Money out</button><button data-v="Income">Money in</button><button data-v="Transfer">Transfer</button></div>
     <div class="amt"><b id="sign" aria-hidden="true">−</b><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Amount"><button type="button" id="unit" aria-label="Currency: SAR. Tap to switch to INR">SAR</button></div>
@@ -119,12 +122,16 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 #dates{display:flex;gap:8px}#dates button{min-height:52px;padding:0 16px;border-radius:14px;background:var(--fill)}
 #dates [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}#dates input{flex:1;width:auto}
 .sep{align-self:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);writing-mode:vertical-rl;transform:rotate(180deg)}
-#pals button,#tripsug button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--fill);font-size:15px}#pals [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
+#pals button,.tsug button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--fill);font-size:15px}#pals [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
+#trippanel{margin-top:16px;padding:14px 16px}#trippanel .tsug{margin-inline:-16px;padding:10px 16px 0}#trippanel .tsug button{background:var(--bg)}#etripsug{margin-top:6px}
+.tact{display:flex;gap:8px;margin-top:12px}.tact button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px}.tact button:last-child{margin-left:auto;background:var(--band);color:#fff}
+#duego{display:block;width:100%;text-align:start;margin-top:14px;font-size:15px}#duego .ln{padding:3px 0}#duego b{font-weight:600}#duego small{color:var(--soft);font-size:14px}
 </style>
 <section id="v-add">
+  <div id="trippanel" class="grp" hidden><p style="font-weight:700">Work trip is on</p><p class="note" style="margin:2px 0 12px">New costs start as work costs to claim.</p>
+    <input class="fld" id="tripname" autocomplete="off" maxlength="60" placeholder="Trip name (optional)" aria-label="Trip name, optional"><div class="rail tsug" id="tripsug" aria-label="Earlier trips"></div>
+    <div class="tact"><button data-tp="off">Turn off</button><button data-tp="claims" id="tpclaims">Claim list</button><button data-tp="done">Done</button></div></div>
   <div id="duebar"></div>
-  <div id="trip"></div>
-  <div id="tripbox" hidden style="margin-top:12px"><input class="fld" id="tripname" autocomplete="off" maxlength="60" placeholder="Trip name (optional)" aria-label="Trip name, optional"><div class="rail" id="tripsug" aria-label="Earlier trips" style="margin-top:4px"></div></div>
   <div id="again" hidden><div class="rail" id="againlist" aria-label="Log again"></div></div>
   <div class="tabs" id="groups" style="margin-top:18px"></div>
   <div id="cats"></div>
@@ -148,6 +155,8 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
   <div id="palbox" hidden><div class="rail" id="pals" aria-label="Names" style="margin-top:18px"></div></div>
   <h2><label for="desc" id="desch">Note</label></h2>
   <input class="fld" id="desc" list="past" autocomplete="off" maxlength="200"><datalist id="past"></datalist>
+  <div id="tripbox" hidden><h2><label for="etrip">Trip name (optional)</label></h2>
+    <input class="fld" id="etrip" autocomplete="off" maxlength="60"><div class="rail tsug" id="etripsug" aria-label="Earlier trips"></div></div>
   <h2>Date</h2>
   <div id="dates"><button data-d="0">Today</button><button data-d="1">Yesterday</button><input class="fld" id="date" type="date" aria-label="Date"></div>
   <p class="err" id="saveerr" role="alert"></p>
@@ -369,20 +378,21 @@ const tripName=()=>tripOn()?store.get('tripname')||'':'';
 const tripKey=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();
 const tripNames=()=>{const o=new Map();for(const t of [...(S.trips||[]),...S.entries.map(e=>e.trip)])if(t&&!o.has(tripKey(t)))o.set(tripKey(t),t);return[...o.values()]};
 const asTrip=t=>tripNames().find(x=>tripKey(x)===tripKey(t))||String(t||'').replace(/\s+/g,' ').trim();
+const tripChips=(id,v)=>{const l=v.trim()?[]:tripNames().slice(0,5);$(id).hidden=!l.length;$(id).innerHTML=l.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('')};
+const setVal=(i,v)=>{if($(i).value!==v)$(i).value=v};
+// Work trip sits in the top bar. Tapping it turns the trip on; tapping it again opens its name, the claim list and Turn off.
+let tripOpen=false;
 function drawTrip(){
-  const i=$('tripname'),v=f.trip||'',hide=f.type!=='Expense'||f.category!==WORK;$('tripbox').hidden=hide;if(hide)return;
-  if(i.value!==v)i.value=v;const l=v.trim()?[]:tripNames().slice(0,5);
-  $('tripsug').hidden=!l.length;$('tripsug').innerHTML=l.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('');
+  const b=$('tripbtn'),t=tripOn(),n=tripName(),can=view==='add'&&f.type==='Expense'&&!f.edit&&S.categories.includes(WORK);
+  b.hidden=!can;b.setAttribute('aria-pressed',t);b.setAttribute('aria-expanded',t&&tripOpen);b.innerHTML=`<span>${svg(CASE)}<i>${esc(n||'Work trip')}</i></span>`;
+  const p=can&&t&&tripOpen;$('trippanel').hidden=!p;if(p){setVal('tripname',n);tripChips('tripsug',n);$('tpclaims').hidden=!S.full}
+  const e=f.type==='Expense'&&f.category===WORK&&(f.edit||!t);$('tripbox').hidden=!e;if(e){setVal('etrip',f.trip||'');tripChips('etripsug',f.trip||'')}
 }
 const claimList=()=>S.entries.filter(e=>e.category===WORK&&!e.claimed).reverse();
 // Unclaimed work costs, one group for each trip: the latest trip first, costs without a trip name last.
 function claimGroups(){
   const m=new Map();for(const e of claimList()){const k=tripKey(e.trip);if(!m.has(k))m.set(k,{k,name:e.trip||'',l:[]});m.get(k).l.push(e)}
   const last=g=>g.l[g.l.length-1].date;return[...m.values()].sort((a,b)=>!a.k-!b.k||(last(a)<last(b)?1:last(a)>last(b)?-1:0));
-}
-function tripBar(){
-  if(f.edit||f.type!=='Expense'||!S.categories.includes(WORK))return '';const t=tripOn(),l=S.full?claimList():[],n=f.category!==WORK&&tripName();
-  return `<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button data-trip aria-pressed="${t}" style="display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:15px;text-align:start;background:${t?'var(--band);color:#fff':'var(--fill)'}">${svg(CASE)}${t?(n?'Work trip: '+esc(n):'Work trip is on'):'Work trip'}</button>${l.length?`<button data-claims style="min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:15px;background:var(--fill)">Claim list · ${money(sum(l),0)}</button>`:''}</div>`;
 }
 // The claim list: work costs not yet sent to the company, ready to share or paste into a sheet.
 let claimsOpen=false,claimBusy=false,sentOpen=false,tripEd=null;
@@ -395,7 +405,7 @@ function claimsBox(){
   const box=g=>{const own=g.l.filter(e=>!e.pending),d=`data-g="${esc(g.k)}"`,head=g.name||gs.length>1?`<p class="ln" style="margin:4px 0;font-weight:700"><span>${esc(g.name||'No trip name')}</span>${gs.length>1?`<span class="n">${money(sum(g.l))}</span>`:''}</p>`:'';
     if(tripEd&&tripEd.k===g.k)return `<form class="grp" style="padding:8px 14px 14px;margin-bottom:10px">${head}<label for="tripnew" style="display:block;font-size:15px;font-weight:600;margin:6px 0">Trip name</label><input class="fld" id="tripnew" autocomplete="off" maxlength="60" value="${esc(tripEd.val)}" style="background:var(--bg)">${own.length>1?'<p class="note" style="margin:10px 0 0">Untick any cost that isn’t part of it.</p>':''}${own.map(e=>line(e,true)).join('')}<p class="err" id="triperr" role="alert"></p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button style="${btn}"${dis}>${claimBusy?'Saving…':'Save trip name'}</button><button type="button" data-cl="noname" style="${btn}"${dis}>Cancel</button></div></form>`;
     return `<div class="grp" style="padding:8px 14px 14px;margin-bottom:10px">${head}${g.l.map(e=>line(e)).join('')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${navigator.share?`<button data-cl="share" ${d} style="${btn}">Share</button>`:''}<button data-cl="copy" ${d} style="${btn}">Copy for Excel</button>${own.length?`<button data-cl="sent" ${d} style="${btn}"${dis}>${claimBusy?'Saving…':'Mark as sent'}</button><button data-cl="name" ${d} style="${btn}"${dis}>${g.name?'Change trip name':'Add trip name'}</button>`:''}</div></div>`};
-  return `<h2 class="ln" style="scroll-margin-top:20px"><span>Work costs to claim</span><span class="n">${money(sum(l))} SAR</span></h2>${gs.map(box).join('')||'<div class="grp" style="padding:8px 14px 14px"><p class="note" style="margin:6px 0">Nothing new to claim.</p></div>'}
+  return `<div style="height:10px"></div>${gs.map(box).join('')}
    ${old>=1?`<p class="note">Another ${money(old,0)} SAR of older claims has no list in the app.</p>`:''}
    ${sent.length?`<div class="grp" style="margin-top:10px"><button class="more" data-cl="old">${svg(DONE)}<span>${sent.length} sent, ${money(sum(sent),0)} SAR</span>${svg(sentOpen?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${sentOpen?sent.map(e=>`<div class="ln" style="padding:8px 0"><span>${esc(claimWhat(e))}<small style="display:block;color:var(--soft)">${e.trip?esc(e.trip)+', ':''}${claimDay(e)}, sent ${short(e.claimed)}</small></span><span><span class="n">${money(e.amount)}</span> <button data-clback="${esc(e.id)}" style="min-height:44px;padding:0 0 0 10px;text-decoration:underline;font-size:14px">Undo</button></span></div>`).join(''):''}</div>`:''}`;
 }
@@ -426,7 +436,7 @@ async function nameTrip(){
 }
 
 function drawAdd(){
-  $('trip').innerHTML=tripBar();drawTrip();
+  drawTrip();
   $('duebar').innerHTML=dueBar();
   const t=f.type,m=iso(new Date()).slice(0,7);
   if(t==='Transfer'){if(f.to===f.account)f.to='';const k=!f.to?'':f.to==='IBKR'||f.account==='IBKR'?'IBKR transfer':/card/i.test(f.to)?'Card payment':'Account transfer';f.category=S.categories.includes(k)?k:''}
@@ -551,8 +561,9 @@ function drawMonth(){
      (open===k?`<div class="sub">${S.entries.filter(e=>PALCATS.includes(e.category)&&(palOf(e.desc)||'Not named').toLowerCase()===x.name.toLowerCase()).map(e=>`<span class="ln"><span>${say(e.date,{day:'numeric',month:'short'})}, ${esc(CN(e.category))}${clean(e.desc).toLowerCase()!==x.name.toLowerCase()?`<small style="display:block;color:var(--soft)">${esc(KSH(clean(e.desc)))}</small>`:''}</span><span class="n ${e.type==='Income'?'in':'out'}">${e.type==='Income'?'+':'−'}${money(e.amount)}</span></span>`).join('')}</div>`:'')}).join('')+'</div>':'';
   // Friends: what they owe you and what you hold for them, never one taken from the other.
   const pb=palBook(),fo=pb.reduce((t,x)=>t+Math.max(0,x.lent-x.back),0),fh=pb.reduce((t,x)=>t+Math.max(0,x.back-x.lent),0),tile=(v,l,k)=>`<${k?`button data-kp="${k}" style="text-align:start"`:'div'}><span class="n">${money(v,0)}</span>${esc(l)}${k?` <span style="color:var(--soft)">›</span></button>`:'</div>'}`;
-  $('kp').innerHTML=S.open.map(x=>/^Friends/.test(x[0])?tile(fo,'Friends owe you','pal')+(fh>.5?tile(fh,'You’re holding for friends','pal'):''):tile(x[1],x[0],/^Company/.test(x[0])?'claims':'')).join('');
-  $('claims').innerHTML=claimsOpen?claimsBox():'';
+  $('kp').innerHTML=S.open.map(x=>/^Friends/.test(x[0])?tile(fo,'Friends owe you','pal')+(fh>.5?tile(fh,'You’re holding for friends','pal'):''):tile(x[1],x[0])).join('');
+  const cl=claimList(),any=S.entries.some(e=>e.category===WORK);
+  $('claims').innerHTML=any?`<div class="grp" style="margin-top:14px"><button class="row" data-kp="claims" aria-expanded="${claimsOpen}"><span class="ic">${svg(CASE)}</span><span><span class="ln"><span style="font-weight:600">Claim list</span><span class="n">${cl.length?money(sum(cl)):''}</span></span><small>${cl.length?`${cl.length} work ${cl.length===1?'cost':'costs'} to send`:'Nothing new to claim'}</small></span></button></div>${claimsOpen?claimsBox():''}`:'';
 }
 // Bills on the Bills tab, card payments and Planned Items, for the month on screen.
 let billList=[],showDone=false;
@@ -734,11 +745,12 @@ function draw(){
   document.querySelectorAll('.ros')[1].style.transform=`rotate(${view!=='add'?0:{Expense:20,Income:60,Transfer:100}[f.type]}deg)`;
   $('savebar').hidden=view!=='add';$('toast').style.setProperty('--up',view==='add'?'140px':'74px');
   $('who').textContent=S.who+(offline?' · offline':'')+(queue.length?` · ${queue.length} waiting`:'');
+  drawTrip();
   view==='add'?drawAdd():view==='month'?drawMonth():view==='bal'?(drawBal(),drawPins()):view==='inv'?drawInv():drawList();
   tint();
 }
 const tint=()=>{const b=document.querySelector('.band');document.querySelector('meta[name=theme-color]').content={out:'#b3202f',in:'#0b7048',mv:'#1b5fae'}[$('app').hidden?'':$('app').dataset.dir]||'#232936'};
-function go(v){if(v!==view)listN=150;view=v;gap=null;open=null;bopen=null;bedit=null;dayOn=0;draw();scrollTo(0,0)}
+function go(v){if(v!==view)listN=150;tripOpen=false;view=v;gap=null;open=null;bopen=null;bedit=null;dayOn=0;draw();scrollTo(0,0)}
 const ORDER=['Bank and cash','India accounts','Credit cards','India cards','Other money you owe'];
 const short=d=>say(d,{day:'numeric',month:'short'});
 function checked(b){
@@ -964,7 +976,9 @@ const dueTxt=d=>{const n=daysTo(d);return n<0?`was due ${short(d)}`:n===0?'due t
 function dueBar(){
   if(f.fromCheck)return `<p class="note" style="margin-top:18px">${f.type==='Transfer'?'A transfer moves both balances again, so check them after you save.':`This logs the difference on ${esc(KSH(f.fromCheck))}. The balance you just set stays as it is.`}</p>`;
   if(f.edit||!S.full)return '';const l=dueSoon(),now=new Date(),nm=iso(now).slice(0,7),psl=now.getDate()>=28&&((S.plan||{})[nm]||{}).salary,sl=psl&&!S.entries.some(e=>e.category==='Salary'&&e.date.startsWith(nm))?{n:'Salary not logged yet',v:'+'+money(psl,0)}:lateSalary()?{n:'Last month’s salary isn’t logged',v:'+'+money(lateSalary().v,0)}:null,lw=lowList().filter(x=>daysTo(x.date)<=14);if(!l.length&&!sl&&!lw.length)return '';
-  return `<button class="grp" id="duego" style="display:block;width:100%;text-align:start;margin-top:18px;padding:12px 16px">${l.slice(0,3).map(r=>`<span class="ln" style="padding:3px 0"><span><b>${esc(r.name)}</b> <span class="warn">${dueTxt(r.due)}</span></span><span class="n">${money(r.card?r.amount:r.amount-r.paid,0)}${r.unit==='INR'?' INR':''}</span></span>`).join('')}${l.length>3?`<small style="color:var(--soft)">and ${l.length-3} more</small>`:''}${sl?`<span class="ln" style="padding:3px 0"><b>${sl.n}</b><span class="n in">${sl.v}</span></span>`:''}${lw.map(x=>`<span class="ln" style="padding:3px 0"><span><b>${esc(KSH(x.b.label))}</b> <span class="warn">runs short ${short(x.date)}</span></span><span class="n">${money(x.need,0)} ${x.u}</span></span>`).join('')}</button>`;
+  const ln=(n,w,v,k)=>`<span class="ln"><span><b>${n}</b>${w?` <span class="warn">${w}</span>`:''}</span><span class="n${k||''}">${v}</span></span>`;
+  const all=[...l.map(r=>[r.due,ln(esc(r.name),dueTxt(r.due),money(r.card?r.amount:r.amount-r.paid,0)+(r.unit==='INR'?' INR':''))]),...lw.map(x=>[x.date,ln(esc(KSH(x.b.label)),'runs short '+short(x.date),money(x.need,0)+' '+x.u)])].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(x=>x[1]);if(sl)all.splice(1,0,ln(sl.n,'',sl.v,' in'));
+  return `<button id="duego">${all.slice(0,2).join('')}${all.length>2?`<small>and ${all.length-2} more in Month</small>`:''}</button>`;
 }
 // Net worth trend: dates, value lines, and the start, lowest, highest and latest values labelled.
 function nwChart(h){
@@ -1072,10 +1086,15 @@ function show(){$('lock').hidden=$('load').hidden=true;$('app').hidden=false;dra
 
 const pick=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v,b)});
 pick('types',v=>{if(v===f.type)return;f.type=v;f.category='';f.to=f.watch='';if(v==='Expense'&&tripOn()&&!f.edit){f.category=WORK;group=WSW}draw()});
-$('trip').addEventListener('click',e=>{if(e.target.closest('[data-claims]'))return openClaims();if(!e.target.closest('[data-trip]'))return;const on=!tripOn();store.set('trip',on?'1':null);store.set('tripname',null);f.trip='';f.category=on?WORK:f.category===WORK?'':f.category;group=on?WSW:'Everyday';drawAdd()});
-const typeTrip=v=>{f.trip=v;if(tripOn()&&!f.edit)store.set('tripname',v.trim()||null)};
-$('tripname').addEventListener('input',e=>{typeTrip(e.target.value);drawTrip()});
-pick('tripsug',v=>{typeTrip(v);drawTrip()});
+const setTripOn=on=>{store.set('trip',on?'1':null);store.set('tripname',null);tripOpen=on;f.trip='';f.category=on?WORK:f.category===WORK?'':f.category;group=on?WSW:'Everyday';drawAdd()};
+const typeTrip=v=>{store.set('tripname',v.trim()||null);if(!f.edit)f.trip=v;drawTrip()};
+$('tripbtn').addEventListener('click',()=>{if(!tripOn())return setTripOn(true);tripOpen=!tripOpen;drawTrip();if(tripOpen)scrollTo(0,0)});
+$('trippanel').addEventListener('click',e=>{const b=e.target.closest('[data-tp]');if(!b)return;const k=b.dataset.tp;if(k==='off')return setTripOn(false);tripOpen=false;k==='claims'?openClaims():drawTrip()});
+$('tripname').addEventListener('input',e=>{store.set('tripname',e.target.value.trim()||null);if(!f.edit)f.trip=e.target.value;$('tripbtn').querySelector('i').textContent=tripName()||'Work trip';tripChips('tripsug',e.target.value)});
+$('tripname').addEventListener('keydown',e=>{if(e.key==='Enter'){tripOpen=false;e.target.blur();drawTrip()}});
+pick('tripsug',typeTrip);
+$('etrip').addEventListener('input',e=>{f.trip=e.target.value;tripChips('etripsug',f.trip)});
+pick('etripsug',v=>{f.trip=v;drawTrip()});
 pick('groups',v=>{group=v;if(v===KASH)f.category=KASH;else if(f.category===KASH)f.category='';drawAdd()});
 pick('cats',v=>{f.category=f.category===v?'':v;f.watch='';drawAdd()});
 pick('accs',v=>{const was=INDIA.test(f.account);f.account=v;if(INDIA.test(v)!==was)setCur(INDIA.test(v)?'INR':'SAR');drawAdd()});
@@ -1197,7 +1216,7 @@ $('out').addEventListener('click',()=>lock());
 $('pinform').addEventListener('submit',async e=>{e.preventDefault();$('pinerr').textContent='Checking…';
   try{const r=await call('login',{pin:$('pin').value.trim()});token=r.token;keep(token);setState(r.state);reset();view='add';show();toast('Signed in on this device');flush()}catch(x){$('pinerr').textContent=x.message}});
 
-f=fresh();
+f=fresh();if(tripOn()){f.trip=tripName();f.category=WORK;group=WSW}
 async function start(){
   $('load').hidden=false;$('load').textContent='Opening your log…';
   token=store.get('tok');if(!token)return lock();
