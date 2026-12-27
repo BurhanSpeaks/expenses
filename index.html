@@ -119,11 +119,12 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 #dates{display:flex;gap:8px}#dates button{min-height:52px;padding:0 16px;border-radius:14px;background:var(--fill)}
 #dates [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}#dates input{flex:1;width:auto}
 .sep{align-self:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);writing-mode:vertical-rl;transform:rotate(180deg)}
-#pals button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--fill);font-size:15px}#pals [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
+#pals button,#tripsug button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--fill);font-size:15px}#pals [aria-pressed=true]{background:var(--band);color:#fff;font-weight:700}
 </style>
 <section id="v-add">
   <div id="duebar"></div>
   <div id="trip"></div>
+  <div id="tripbox" hidden style="margin-top:12px"><input class="fld" id="tripname" autocomplete="off" maxlength="60" placeholder="Trip name (optional)" aria-label="Trip name, optional"><div class="rail" id="tripsug" aria-label="Earlier trips" style="margin-top:4px"></div></div>
   <div id="again" hidden><div class="rail" id="againlist" aria-label="Log again"></div></div>
   <div class="tabs" id="groups" style="margin-top:18px"></div>
   <div id="cats"></div>
@@ -240,7 +241,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 let queue=[],offline=false,flushing=false;
 try{queue=JSON.parse(store.get('queue')||'[]')}catch(e){queue=[]}
 const saveQ=()=>store.set('queue',queue.length?JSON.stringify(queue):null);
-const asEntry=q=>({id:q.id,date:q.date,category:q.category,account:q.account,desc:q.desc,inr:q.currency==='INR'?q.inr:0,amount:q.amount,type:q.type,by:S&&S.who||'',own:true,usd:q.usd,watch:'',pending:true,err:q.err||''});
+const asEntry=q=>({id:q.id,date:q.date,category:q.category,account:q.account,desc:q.desc,inr:q.currency==='INR'?q.inr:0,amount:q.amount,type:q.type,by:S&&S.who||'',own:true,usd:q.usd,watch:'',trip:q.trip||'',pending:true,err:q.err||''});
 function setState(s){
   if(!s)return;
   const keepS=Object.assign({},s);delete keepS.done;store.set('state',JSON.stringify(keepS));
@@ -363,40 +364,69 @@ function drawUnit(){const u=$('unit'),ib=buying()||ibx();u.disabled=ib;u.textCon
 
 // Work trip: while it's on, every new entry starts as a work cost the company pays back.
 const tripOn=()=>store.get('trip')==='1';
+// A trip can have a name. It's kept while Work trip is on, and each work cost saved then carries it.
+const tripName=()=>tripOn()?store.get('tripname')||'':'';
+const tripKey=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();
+const tripNames=()=>{const o=new Map();for(const t of [...(S.trips||[]),...S.entries.map(e=>e.trip)])if(t&&!o.has(tripKey(t)))o.set(tripKey(t),t);return[...o.values()]};
+const asTrip=t=>tripNames().find(x=>tripKey(x)===tripKey(t))||String(t||'').replace(/\s+/g,' ').trim();
+function drawTrip(){
+  const i=$('tripname'),v=f.trip||'',hide=f.type!=='Expense'||f.category!==WORK;$('tripbox').hidden=hide;if(hide)return;
+  if(i.value!==v)i.value=v;const l=v.trim()?[]:tripNames().slice(0,5);
+  $('tripsug').hidden=!l.length;$('tripsug').innerHTML=l.map(t=>`<button data-v="${esc(t)}">${esc(t)}</button>`).join('');
+}
 const claimList=()=>S.entries.filter(e=>e.category===WORK&&!e.claimed).reverse();
+// Unclaimed work costs, one group for each trip: the latest trip first, costs without a trip name last.
+function claimGroups(){
+  const m=new Map();for(const e of claimList()){const k=tripKey(e.trip);if(!m.has(k))m.set(k,{k,name:e.trip||'',l:[]});m.get(k).l.push(e)}
+  const last=g=>g.l[g.l.length-1].date;return[...m.values()].sort((a,b)=>!a.k-!b.k||(last(a)<last(b)?1:last(a)>last(b)?-1:0));
+}
 function tripBar(){
-  if(f.edit||f.type!=='Expense'||!S.categories.includes(WORK))return '';const t=tripOn(),l=S.full?claimList():[];
-  return `<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button data-trip aria-pressed="${t}" style="display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:15px;background:${t?'var(--band);color:#fff':'var(--fill)'}">${svg(CASE)}${t?'Work trip is on':'Work trip'}</button>${l.length?`<button data-claims style="min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:15px;background:var(--fill)">Claim list · ${money(sum(l),0)}</button>`:''}</div>`;
+  if(f.edit||f.type!=='Expense'||!S.categories.includes(WORK))return '';const t=tripOn(),l=S.full?claimList():[],n=f.category!==WORK&&tripName();
+  return `<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button data-trip aria-pressed="${t}" style="display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:15px;text-align:start;background:${t?'var(--band);color:#fff':'var(--fill)'}">${svg(CASE)}${t?(n?'Work trip: '+esc(n):'Work trip is on'):'Work trip'}</button>${l.length?`<button data-claims style="min-height:44px;padding:0 16px;border-radius:22px;font-weight:600;font-size:15px;background:var(--fill)">Claim list · ${money(sum(l),0)}</button>`:''}</div>`;
 }
 // The claim list: work costs not yet sent to the company, ready to share or paste into a sheet.
-let claimsOpen=false,claimBusy=false,sentOpen=false;
+let claimsOpen=false,claimBusy=false,sentOpen=false,tripEd=null;
 const claimDay=e=>say(e.date,{day:'numeric',month:'short',year:'numeric'}),claimWhat=e=>KSH(clean(e.desc))||'Work cost';
-const claimText=(l,tab)=>l.map(e=>tab?[claimDay(e),claimWhat(e),e.amount.toFixed(2)].join('\t'):`${claimDay(e)}: ${claimWhat(e)}, ${money(e.amount)} SAR`).concat(tab?['','Total',sum(l).toFixed(2)].join('\t'):`Total: ${money(sum(l))} SAR`).join('\n');
+const claimText=(g,tab)=>[...(g.name?[g.name]:[]),...g.l.map(e=>tab?[claimDay(e),claimWhat(e),e.amount.toFixed(2)].join('\t'):`${claimDay(e)}: ${claimWhat(e)}, ${money(e.amount)} SAR`),tab?['','Total',sum(g.l).toFixed(2)].join('\t'):`Total: ${money(sum(g.l))} SAR`].join('\n');
 function claimsBox(){
-  const l=claimList(),sent=S.entries.filter(e=>e.category===WORK&&e.claimed),tot=(S.open.find(x=>/^Company/.test(x[0]))||[0,0])[1],back=sum(S.entries.filter(e=>e.category===WORKBACK)),old=tot-sum(l)-sum(sent)+back,own=l.filter(e=>!e.pending);
-  const line=e=>`<div class="ln" style="padding:8px 0"><span>${esc(claimWhat(e))}<small style="display:block;color:var(--soft)">${claimDay(e)}${e.pending?', waiting to send':''}</small></span><span class="n">${money(e.amount)}</span></div>`;
-  const btn='min-height:44px;padding:0 16px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px';
-  return `<h2 class="ln" style="scroll-margin-top:20px"><span>Work costs to claim</span><span class="n">${money(sum(l))} SAR</span></h2><div class="grp" style="padding:8px 14px 14px">${l.map(line).join('')||'<p class="note" style="margin:6px 0">Nothing new to claim.</p>'}
-   ${l.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${navigator.share?`<button data-cl="share" style="${btn}">Share</button>`:''}<button data-cl="copy" style="${btn}">Copy for Excel</button>${own.length?`<button data-cl="sent" style="${btn}"${claimBusy?' disabled':''}>${claimBusy?'Saving…':'Mark as sent'}</button>`:''}</div>`:''}
-   ${old>=1?`<p class="note">Another ${money(old,0)} SAR of older claims has no list in the app.</p>`:''}</div>
-   ${sent.length?`<div class="grp" style="margin-top:10px"><button class="more" data-cl="old">${svg(DONE)}<span>${sent.length} sent, ${money(sum(sent),0)} SAR</span>${svg(sentOpen?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${sentOpen?sent.map(e=>`<div class="ln" style="padding:8px 0"><span>${esc(claimWhat(e))}<small style="display:block;color:var(--soft)">${claimDay(e)}, sent ${short(e.claimed)}</small></span><span><span class="n">${money(e.amount)}</span> <button data-clback="${esc(e.id)}" style="min-height:44px;padding:0 0 0 10px;text-decoration:underline;font-size:14px">Undo</button></span></div>`).join(''):''}</div>`:''}`;
+  const l=claimList(),gs=claimGroups(),sent=S.entries.filter(e=>e.category===WORK&&e.claimed),tot=(S.open.find(x=>/^Company/.test(x[0]))||[0,0])[1],back=sum(S.entries.filter(e=>e.category===WORKBACK)),old=tot-sum(l)-sum(sent)+back;
+  const btn='min-height:44px;padding:0 16px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px',dis=claimBusy?' disabled':'';
+  const line=(e,pick)=>`<${pick?'label':'div'} class="ln" style="padding:8px 0">${pick?`<input type="checkbox" data-tid="${esc(e.id)}"${tripEd.off.has(e.id)?'':' checked'} style="width:22px;height:22px;flex:none;align-self:center">`:''}<span${pick?' style="flex:1"':''}>${esc(claimWhat(e))}<small style="display:block;color:var(--soft)">${claimDay(e)}${e.pending?', waiting to send':''}</small></span><span class="n">${money(e.amount)}</span></${pick?'label':'div'}>`;
+  const box=g=>{const own=g.l.filter(e=>!e.pending),d=`data-g="${esc(g.k)}"`,head=g.name||gs.length>1?`<p class="ln" style="margin:4px 0;font-weight:700"><span>${esc(g.name||'No trip name')}</span>${gs.length>1?`<span class="n">${money(sum(g.l))}</span>`:''}</p>`:'';
+    if(tripEd&&tripEd.k===g.k)return `<form class="grp" style="padding:8px 14px 14px;margin-bottom:10px">${head}<label for="tripnew" style="display:block;font-size:15px;font-weight:600;margin:6px 0">Trip name</label><input class="fld" id="tripnew" autocomplete="off" maxlength="60" value="${esc(tripEd.val)}" style="background:var(--bg)">${own.length>1?'<p class="note" style="margin:10px 0 0">Untick any cost that isn’t part of it.</p>':''}${own.map(e=>line(e,true)).join('')}<p class="err" id="triperr" role="alert"></p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button style="${btn}"${dis}>${claimBusy?'Saving…':'Save trip name'}</button><button type="button" data-cl="noname" style="${btn}"${dis}>Cancel</button></div></form>`;
+    return `<div class="grp" style="padding:8px 14px 14px;margin-bottom:10px">${head}${g.l.map(e=>line(e)).join('')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${navigator.share?`<button data-cl="share" ${d} style="${btn}">Share</button>`:''}<button data-cl="copy" ${d} style="${btn}">Copy for Excel</button>${own.length?`<button data-cl="sent" ${d} style="${btn}"${dis}>${claimBusy?'Saving…':'Mark as sent'}</button><button data-cl="name" ${d} style="${btn}"${dis}>${g.name?'Change trip name':'Add trip name'}</button>`:''}</div></div>`};
+  return `<h2 class="ln" style="scroll-margin-top:20px"><span>Work costs to claim</span><span class="n">${money(sum(l))} SAR</span></h2>${gs.map(box).join('')||'<div class="grp" style="padding:8px 14px 14px"><p class="note" style="margin:6px 0">Nothing new to claim.</p></div>'}
+   ${old>=1?`<p class="note">Another ${money(old,0)} SAR of older claims has no list in the app.</p>`:''}
+   ${sent.length?`<div class="grp" style="margin-top:10px"><button class="more" data-cl="old">${svg(DONE)}<span>${sent.length} sent, ${money(sum(sent),0)} SAR</span>${svg(sentOpen?'M6 15l6-6 6 6':'M6 9l6 6 6-6')}</button>${sentOpen?sent.map(e=>`<div class="ln" style="padding:8px 0"><span>${esc(claimWhat(e))}<small style="display:block;color:var(--soft)">${e.trip?esc(e.trip)+', ':''}${claimDay(e)}, sent ${short(e.claimed)}</small></span><span><span class="n">${money(e.amount)}</span> <button data-clback="${esc(e.id)}" style="min-height:44px;padding:0 0 0 10px;text-decoration:underline;font-size:14px">Undo</button></span></div>`).join(''):''}</div>`:''}`;
 }
-const openClaims=()=>{claimsOpen=true;month=iso(new Date()).slice(0,7);go('month');$('claims').scrollIntoView({block:'start'})};
+const openClaims=()=>{claimsOpen=true;tripEd=null;month=iso(new Date()).slice(0,7);go('month');$('claims').scrollIntoView({block:'start'})};
 async function markClaim(ids,sent){
   if(claimBusy)return;claimBusy=true;drawMonth();
   try{setState(await call('claim',{ids,sent}))}catch(e){claimBusy=false;if(e.locked)return lock(e.message);drawMonth();return toast(e.message)}
   claimBusy=false;drawMonth();toast((S.done||{}).message||'Saved',sent?()=>markClaim(ids,false):null);
 }
-async function claimAct(k){
-  const l=claimList();
+async function claimAct(k,key){
   if(k==='old'){sentOpen=!sentOpen;return drawMonth()}
-  if(k==='share'){try{await navigator.share({title:'Work costs',text:claimText(l)})}catch(e){}return}
-  if(k==='copy'){try{await navigator.clipboard.writeText(claimText(l,true));toast('List copied. Paste it into Excel or a message')}catch(e){toast('Could not copy on this phone. Try Share')}return}
-  if(k==='sent')return markClaim(l.filter(e=>!e.pending).map(e=>e.id),true);
+  if(k==='noname'){tripEd=null;return drawMonth()}
+  const g=claimGroups().find(x=>x.k===(key||''));if(!g||claimBusy)return;
+  if(k==='name'){tripEd={k:g.k,was:g.name,val:g.name||tripName(),off:new Set()};drawMonth();return $('tripnew').focus()}
+  if(k==='share'){try{await navigator.share({title:g.name?'Work costs, '+g.name:'Work costs',text:claimText(g)})}catch(e){}return}
+  if(k==='copy'){try{await navigator.clipboard.writeText(claimText(g,true));toast('List copied. Paste it into Excel or a message')}catch(e){toast('Could not copy on this phone. Try Share')}return}
+  if(k==='sent')return markClaim(g.l.filter(e=>!e.pending).map(e=>e.id),true);
+}
+// Names the trip on costs already logged. If they belong to the trip that's on now, new costs take the same name.
+async function nameTrip(){
+  if(!tripEd||claimBusy)return;const t=tripEd,g=claimGroups().find(x=>x.k===t.k),name=asTrip(t.val),ids=g?g.l.filter(e=>!e.pending&&!t.off.has(e.id)).map(e=>e.id):[];
+  const er=!name&&!t.was?'Enter a trip name.':!ids.length?'Tick at least one cost.':'';if(er){$('triperr').textContent=er;return}
+  claimBusy=true;drawMonth();
+  try{setState(await call('trip',{ids,trip:name}))}catch(e){claimBusy=false;if(e.locked)return lock(e.message);drawMonth();$('triperr').textContent=e.message;return}
+  claimBusy=false;tripEd=null;
+  if(name&&tripOn()&&!t.off.size&&tripKey(tripName())===t.k){store.set('tripname',name);if(!f.edit)f.trip=name}
+  drawMonth();toast((S.done||{}).message||'Trip name saved');
 }
 
 function drawAdd(){
-  $('trip').innerHTML=tripBar();
+  $('trip').innerHTML=tripBar();drawTrip();
   $('duebar').innerHTML=dueBar();
   const t=f.type,m=iso(new Date()).slice(0,7);
   if(t==='Transfer'){if(f.to===f.account)f.to='';const k=!f.to?'':f.to==='IBKR'||f.account==='IBKR'?'IBKR transfer':/card/i.test(f.to)?'Card payment':'Account transfer';f.category=S.categories.includes(k)?k:''}
@@ -683,12 +713,12 @@ async function markBill(r,paid,btn){
 let listN=150;
 function drawList(){
   const q=$('q').value.trim().toLowerCase(),now=iso(new Date()).slice(0,7),cur=S.entries.filter(e=>e.date.startsWith(now));
-  const es=S.entries.filter(e=>(only==='All'||e.type===only)&&(!q||[e.category,e.account,e.desc,e.by,e.amount].join(' ').toLowerCase().includes(q)));
+  const es=S.entries.filter(e=>(only==='All'||e.type===only)&&(!q||[e.category,e.account,e.desc,e.by,e.amount,e.trip||''].join(' ').toLowerCase().includes(q)));
   $('h-list').innerHTML=`<h1 style="font-size:30px;font-weight:800;margin:4px 0 2px">Entries</h1><p style="margin-bottom:14px">This month: −${money(sum(cur.filter(e=>spend(e)&&!invOf(e))),0)} out, +${money(sum(cur.filter(earn)),0)} in${sum(cur.filter(e=>spend(e)&&invOf(e)))?`, ${money(sum(cur.filter(e=>spend(e)&&invOf(e))),0)} invested`:''}</p><div class="seg" id="only">${[['All','All'],['Expense','Out'],['Income','In'],['Transfer','Transfer']].map(([v,l])=>`<button data-v="${v}" ${on(v,only)}>${l}</button>`).join('')}</div>`;
   let last='',h='';
   for(const e of es.slice(0,listN)){const k=DIR[e.type]||'out',n=KSH(clean(e.desc)),ri=inrOf(e);
     if(e.date!==last){last=e.date;const t=sum(es.filter(x=>x.date===last&&x.type==='Expense'));h+=`<p class="day ln"><span>${last===ago(0)?'Today':last===ago(1)?'Yesterday':say(last,{weekday:'long',day:'numeric',month:'short',year:last.slice(0,4)===now.slice(0,4)?undefined:'numeric'})}</span><span class="n">${t?'−'+money(t):''}</span></p>`}
-    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||CN(e.category))}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?CN(e.category):'',ri?money(ri)+(/ INR received at /.test(e.desc)?' INR received':' INR'):'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/Math.abs(e.usd),4)}`:'',e.units?`${e.units} units`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
+    h+=`<button class="row" data-e="${esc(e.id)}" aria-expanded="${open===e.id}"><span class="ic ${k}">${icon(e.category)}</span><span><span class="ln"><span style="font-weight:600">${esc(n||CN(e.category))}</span><span class="n ${k}">${SIGN[e.type]||''}${money(e.amount)}</span></span><small>${[n&&n.toLowerCase()!==e.category.toLowerCase()?CN(e.category):'',e.trip||'',ri?money(ri)+(/ INR received at /.test(e.desc)?' INR received':' INR'):'',e.account,S.full?e.by:'',e.usd?`${money(e.usd)} USD at ${money(e.amount/Math.abs(e.usd),4)}`:'',e.units?`${e.units} units`:''].filter(Boolean).map(esc).join(', ')}</small></span></button>`;
     if(e.pending)h+=`<p class="note pend">${e.err?'Could not send: '+esc(e.err):'Waiting to send'}</p>`;
     if(open===e.id&&e.pending)h+=`<div class="acts">${e.err?'<button data-a="fix">Fix and save</button>':''}<button class="out" data-a="drop">Delete</button></div>`;
     else if(open===e.id)h+=`<div class="acts"><button data-a="again">Log again</button>${e.own?'<button data-a="edit">Edit</button><button class="out" data-a="del">Delete</button>':'<span class="note" style="margin:0;align-self:center">Edit in the sheet</span>'}</div>`;
@@ -1019,11 +1049,12 @@ function drawInv(){
    +`<h2>IBKR cash</h2><div class="grp"><div class="row"><span class="ic">${svg(ICON['IBKR transfer'])}</span><span><span class="ln"><span style="font-weight:600">Waiting to be invested</span><span class="n">${money(I.ibkrUsd)} USD</span></span><small>${money(I.ibkrSar)} SAR${I.ibkrRate?` · you paid ${I.ibkrRate.toFixed(4)} SAR a dollar on average`:''}</small></span></div></div>`;
 }
 
-function reset(type){f=fresh(type);setCur(f.cur);group='Everyday';if(f.type==='Expense'&&tripOn()){f.category=WORK;group=WSW}warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
+function reset(type){f=fresh(type);f.trip=tripName();setCur(f.cur);group='Everyday';if(f.type==='Expense'&&tripOn()){f.category=WORK;group=WSW}warned='';for(const i of ['amount','desc','wname','wref','usd','hold','units','rcv'])$(i).value='';$('saveerr').textContent=''}
 function fill(e,edit){
   const ibt=e.category==='IBKR transfer';
   reset(typeOf(e.category));const card=(!ibt||e.account==='IBKR')&&toOf(e);
   Object.assign(f,{id:edit?e.id:newId(),edit,was:e,category:e.category,account:e.account==='IBKR'?'IBKR':S.accounts.find(a=>a.toLowerCase()===e.account.toLowerCase())||'',to:ibt&&e.account!=='IBKR'?'IBKR':card||'',watch:edit?e.watch:''});
+  if(edit)f.trip=e.trip||'';
   group=groupOf(e.category);$('amount').value=edit?e.amount:'';
   const t=e.desc.trim().match(INR_TAG),rd=t?e.desc.trim().replace(INR_TAG,'').trim():e.desc.trim();
   $('desc').value=card?rd.slice(card.length+5):rd;
@@ -1041,7 +1072,10 @@ function show(){$('lock').hidden=$('load').hidden=true;$('app').hidden=false;dra
 
 const pick=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v,b)});
 pick('types',v=>{if(v===f.type)return;f.type=v;f.category='';f.to=f.watch='';if(v==='Expense'&&tripOn()&&!f.edit){f.category=WORK;group=WSW}draw()});
-$('trip').addEventListener('click',e=>{if(e.target.closest('[data-claims]'))return openClaims();if(!e.target.closest('[data-trip]'))return;const on=!tripOn();store.set('trip',on?'1':null);f.category=on?WORK:f.category===WORK?'':f.category;group=on?WSW:'Everyday';drawAdd()});
+$('trip').addEventListener('click',e=>{if(e.target.closest('[data-claims]'))return openClaims();if(!e.target.closest('[data-trip]'))return;const on=!tripOn();store.set('trip',on?'1':null);store.set('tripname',null);f.trip='';f.category=on?WORK:f.category===WORK?'':f.category;group=on?WSW:'Everyday';drawAdd()});
+const typeTrip=v=>{f.trip=v;if(tripOn()&&!f.edit)store.set('tripname',v.trim()||null)};
+$('tripname').addEventListener('input',e=>{typeTrip(e.target.value);drawTrip()});
+pick('tripsug',v=>{typeTrip(v);drawTrip()});
 pick('groups',v=>{group=v;if(v===KASH)f.category=KASH;else if(f.category===KASH)f.category='';drawAdd()});
 pick('cats',v=>{f.category=f.category===v?'':v;f.watch='';drawAdd()});
 pick('accs',v=>{const was=INDIA.test(f.account);f.account=v;if(INDIA.test(v)!==was)setCur(INDIA.test(v)?'INR':'SAR');drawAdd()});
@@ -1068,7 +1102,7 @@ $('save').addEventListener('click',async()=>{
   if(watch&&!desc)desc=watch;
   if((ib||fundy()&&$('hold').value.trim())&&!desc)desc='Bought '+$('hold').value.trim();
   const rs=inr(),typed=amount();
-  const x={...(f.fromCheck&&f.account===f.fromCheck&&f.type!=='Transfer'?{fromCheck:true}:{}),id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib||fundy()?$('hold').value.trim():'',units:ib||fundy()?units():0,received:rcvOn()?num('rcv'):0},edit=f.edit,s=SIGN[f.type];
+  const x={...(f.fromCheck&&f.account===f.fromCheck&&f.type!=='Transfer'?{fromCheck:true}:{}),id:f.id,date:d,category:c,account:f.account,desc,amount:n,currency:rs?'INR':'SAR',inr:rs?typed:0,watch,ref:$('wref').value.trim(),usd:ib?amount():ix?(f.account==='IBKR'?-1:1)*amount():0,holding:ib||fundy()?$('hold').value.trim():'',units:ib||fundy()?units():0,received:rcvOn()?num('rcv'):0,trip:c===WORK?asTrip(f.trip):''},edit=f.edit,s=SIGN[f.type];
   busy=true;$('saveerr').textContent='';drawSave();
   let ok=false,queued=false;
   try{setState(await call('save',x));ok=true}catch(e){
@@ -1118,11 +1152,14 @@ $('carry').addEventListener('click',async e=>{if(e.target.closest('[data-latesal
   mbusy=false;draw();toast(KSH(p.name)+' moved to '+say(now,{month:'long'}))});
 $('v-month').addEventListener('click',e=>{const kp=e.target.closest('[data-kp]'),cl=e.target.closest('[data-cl]'),cb=e.target.closest('[data-clback]'),ls=e.target.closest('[data-logsal]');
   if(kp){if(kp.dataset.kp==='pal')return void $('pal').scrollIntoView({block:'start'});claimsOpen=!claimsOpen;drawMonth();if(claimsOpen)$('claims').scrollIntoView({block:'start'});return}
-  if(cl)return void claimAct(cl.dataset.cl);if(cb)return void markClaim([cb.dataset.clback],false);if(ls)return payBill(billList[+ls.dataset.logsal]);
+  if(cl)return void claimAct(cl.dataset.cl,cl.dataset.g);if(cb)return void markClaim([cb.dataset.clback],false);if(ls)return payBill(billList[+ls.dataset.logsal]);
   if(e.target.closest('#planadd')){planOpen=true;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};drawMonth();const i=$('pl-name');if(i)i.focus();return}
   const ed=e.target.closest('[data-ed]');if(ed){const p=billList[+ed.dataset.ed].plan;planOpen=false;planEdit={row:p.row,name:p.name,month:p.month,app:/^Added in the app/.test(p.note||''),calc:!!p.calc};planDraft={name:p.name,amount:String(Math.abs(p.amount)),dir:p.amount>0?'in':'out',month:p.month};drawMonth();const i=$('pl-amt');if(i)i.focus();return}
   const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='rm')return removePlan(pl);if(pl.dataset.pl==='cancel'){planOpen=false;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
   const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+$('claims').addEventListener('input',e=>{if(tripEd&&e.target.id==='tripnew')tripEd.val=e.target.value});
+$('claims').addEventListener('change',e=>{const id=e.target.dataset.tid;if(tripEd&&id)e.target.checked?tripEd.off.delete(id):tripEd.off.add(id)});
+$('claims').addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();nameTrip()});
 $('q').addEventListener('input',()=>{listN=150;drawList()});
 $('invs').addEventListener('click',e=>{if(ivBusy||wuBusy)return;if(e.target.closest('[data-wux]')){wuOpen='';return drawInv()}const wu=e.target.closest('[data-wu]');if(wu){wuOpen=wuOpen===wu.dataset.wu?'':wu.dataset.wu;ivOpen=null;drawInv();const i=$('wu-u');if(i)i.focus();return}if(e.target.closest('[data-ivx]')){ivOpen=null;return drawInv()}const r=e.target.closest('[data-iv]');if(!r)return;const h=S.invest.list.find(x=>x.name===r.dataset.iv);
   if(h&&h.auto){toast(`${h.name} gets its price by itself`);return}ivOpen=ivOpen===r.dataset.iv?null:r.dataset.iv;drawInv();const i=$('iv-price');if(i){i.focus();i.select()}});
