@@ -52,6 +52,9 @@ main{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .grp .acct,.grp .sub{padding-left:57px}
 .grp .bill>button,.grp .acts button,.grp .fld,.grp .row2 button[type=button]{background:var(--bg)}
 .bill>button+button{margin-left:-5px}
+#payform .two>div{min-width:0}#payform input[type=date]{padding-inline:12px;-webkit-appearance:none;appearance:none}#payaccs{margin-inline:-14px;padding-inline:14px;scroll-padding:14px}#payaccs .card:not([aria-pressed=true]){background:var(--bg)}#payform .err:empty{display:none}#payform .go{margin-top:14px}
+#payform{scroll-margin-bottom:calc(90px + env(safe-area-inset-bottom))}#payaccs [aria-pressed=true],#payform .go:not(:disabled){background:var(--ink);color:var(--bg)}
+.pact{display:flex;justify-content:space-between;gap:8px;margin-top:4px}.pact button{min-height:44px;font-size:15px;font-weight:600;color:var(--soft)}
 .grp .pf{padding:6px 0 16px}.grp .bill+.pf{padding-top:0}.rmplan{display:block;margin:14px auto 0;min-height:44px;padding:0 14px;color:var(--out);font-weight:600;font-size:15px}.pdir{display:flex;gap:8px;margin-top:12px}.pdir button{flex:1;min-height:44px;border-radius:22px;background:var(--bg);font-weight:600;font-size:15px}.pdir [aria-pressed=true]{background:var(--band);color:#fff}
 </style>
 </head>
@@ -584,8 +587,8 @@ function cycles(b){
 const back=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()-n);return iso(d)},EARLY=15;
 const dd=d=>`${ord(+d.slice(8))} ${say(d,{month:'short'})}`;
 const mi=x=>{const[y,m]=x.split('-').map(Number);return y*12+m};
-// A later month pays the due date after the one this month pays, so January pays 1 Feb when December pays 1 Jan.
-const futDue=(b,m)=>{const c=cycles(b),[ny,nm]=c.next.split('-').map(Number);return dueIn(b,ny,nm-1+mi(m)-mi(iso(new Date()).slice(0,7)))};
+// Later months: a bill due in the first week is paid at the end of the month before (January pays 1 Feb); any other is paid in its own month.
+const futDue=(b,m)=>{const[y,k]=m.split('-').map(Number),d=new Date(y,k-1+(b.day<=7?1:0),1);return dueIn(b,d.getFullYear(),d.getMonth())};
 // IBKR: buys before "IBKR monthly from" (Settings) are spread over the months from the plan's first month up to it.
 // From that month on, each month counts only its own buys, so an extra buy never moves a later month.
 // Without that setting, all buys are pooled from the plan's first month.
@@ -656,9 +659,11 @@ function drawBills(){
   }
   for(const p of S.planned||[])if(p.month===month&&!/monthly support/i.test(p.name)){
     // Paying someone back is matched by their name; anything else by its note, or by its category and amount.
-    const c=guess(p.name),A=Math.abs(p.amount),named=e=>e.desc.toLowerCase().includes(p.name.toLowerCase()),key='p:'+p.name,who=palOf(p.name).toLowerCase();
-    const hit=es.filter(e=>c===REPAY?named(e)||e.category===REPAY&&palOf(e.desc).toLowerCase()===who:named(e)||c&&e.category===c&&Math.abs(e.amount-A)<=A*.03);
-    const pd=c===REPAY?Math.min(A,sum(hit)):hit.length?A:0,got=pd>=A*.97;
+    const c=guess(p.name),own=p.calc&&(c==='Rent'||c==='Vacation'||c===WORKBACK),got0=own?sum(es.filter(e=>e.category===c)):0;
+    // Rent, vacation and claims follow the sheet, which takes off what's logged, so part payments add up. Vacation and claims show only what is left there.
+    const A=Math.abs(p.amount)+(c==='Rent'?0:got0),named=e=>e.desc.toLowerCase().includes(p.name.toLowerCase()),key='p:'+p.name,who=palOf(p.name).toLowerCase();
+    const hit=es.filter(e=>own?e.category===c:c===REPAY?named(e)||e.category===REPAY&&palOf(e.desc).toLowerCase()===who:named(e)||c&&e.category===c&&Math.abs(e.amount-A)<=A*.03);
+    const pd=own||c===REPAY?Math.min(A,sum(hit)):hit.length?A:0,got=pd>=A*.97;
     billList.push({plan:p,key,mm:month,name:KSH(p.name),cat:c,unit:'SAR',amount:A,paid:pd,auto:got,marked:!got&&marks(month).includes(key),inflow:p.amount>0,last:hit[0]&&hit[0].date});
   }
   // Salary: logged for real, never only ticked, because the plan starts the next month from your real balances.
@@ -670,12 +675,13 @@ function drawBills(){
   for(const r of billList)r.done=r.auto||r.marked;
   const rows=billList.map((r,i)=>{
     const b=r.b||{},late=cur&&r.due&&!r.done&&r.due<iso(new Date());
-    const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received'+(r.sal&&r.last?` ${say(r.last,{day:'numeric',month:'short'})}`:''):r.carry?`Covered by your ${say(r.carry,{day:'numeric',month:'short'})} purchase`:r.last?`Paid ${say(r.last,{day:'numeric',month:'short'})}`:'Paid')
+    const st=r.marked?(r.inflow?'Marked received':'Marked paid')+(r.paid?` · ${money(r.paid,0)} paid`:''):r.done?(r.card&&!r.paid?'Nothing owed':r.inflow?'Received'+(r.sal&&r.last&&r.last<=ago(0)?` ${say(r.last,{day:'numeric',month:'short'})}`:''):r.carry?`Covered by your ${say(r.carry,{day:'numeric',month:'short'})} purchase`:r.last?(r.last>ago(0)?'Paid ahead':`Paid ${say(r.last,{day:'numeric',month:'short'})}`):'Paid')
       :r.card?(r.paid?`Paid ${money(r.paid,0)} so far`:'Owed')
       :r.paid?`${money(r.paid,0)} of ${money(r.amount,0)} paid`:r.sal&&month<now?'Not logged':r.plan||r.sal?(r.inflow?'Expected':'Planned'):month>now?'Planned':'Not paid';
     const when=r.plan||r.sal?'':r.done?(r.next?` · next due ${dd(r.next)}`:''):late?` · <span class="warn">was due ${dd(r.due)}</span>`:r.due?(cur&&daysTo(r.due)<=SOON?` · <span class="warn">due ${dd(r.due)}</span>`:` · due ${dd(r.due)}`):'';
     const pickDay=!r.done&&!r.plan&&!r.sal&&!b.day&&cur?' · '+dayPick(b):'';
-    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'')}</span><span${r.done||month>now?'':` class="tap" data-pay="${i}"`}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.plan&&!r.done&&!(planEdit&&planEdit.row===r.plan.row)?`<button data-ed="${i}" aria-label="Edit ${esc(r.name)}">Edit</button>`:''}${r.marked?`<button data-unmark="${i}">Undo</button>`:r.done||month>now?'':r.sal?`<button data-logsal="${i}">Log it</button>`:`<button data-mark="${i}">${r.inflow?'Got it':'Mark paid'}</button>`}</div>`+(r.plan&&planEdit&&planEdit.row===r.plan.row?planForm(mn0):'')});
+    const can=!r.done&&(month<=now||!r.sal&&b.account!=='IBKR'),po=can&&payD&&payD.key===r.key&&payD.mm===month;
+    return `<div class="bill${r.done?' done':''}"><span class="ic${r.inflow?' in':''}">${r.done?svg(DONE):icon(r.cat||'Other')}</span><span${can?` class="tap" data-pay="${i}"`:''}><span class="ln"><span style="font-weight:600">${esc(r.name)}</span><span class="n ${r.inflow?'in':'out'}">${r.inflow?'+':'−'}${money(r.amount,r.unit==='INR'?0:2)}${r.unit==='INR'?' INR':''}</span></span><small>${esc(st)}${when}${pickDay}</small></span>${r.marked?`<button data-unmark="${i}">Undo</button>`:!can||po?'':`<button data-pay="${i}" aria-label="${r.inflow?'Log':'Pay'} ${esc(r.name)}">${r.inflow?'Log it':'Pay'}</button>`}</div>`+(po?payForm(r):'')+(r.plan&&planEdit&&planEdit.row===r.plan.row?planForm(mn0):'')});
   const open=billList.filter(r=>!r.done&&!r.inflow),left=open.filter(r=>!r.card).reduce((t,r)=>t+(r.unit==='INR'?(r.amount-r.paid)/(S.rate||1):r.amount-r.paid),0);
   const outs=billList.filter(r=>!r.inflow),ins=billList.map((r,i)=>[r,rows[i]]).filter(x=>x[0].inflow);
   const nd=outs.filter(r=>r.done).length,todo=rows.filter((_,i)=>!billList[i].inflow&&!billList[i].done),done=rows.filter((_,i)=>!billList[i].inflow&&billList[i].done);
@@ -712,6 +718,63 @@ function payBill(r){
   group=groupOf(f.category||'');
   if(month!==iso(new Date()).slice(0,7)){const[y,m]=month.split('-').map(Number);f.day='x';$('date').value=month+'-'+String(Math.min(b.day||(r.sal?28:31),new Date(y,m,0).getDate())).padStart(2,'0')}
   go('add');$('amount').focus();
+}
+// Pay on the Month screen: logs the payment right on the row, so the balance moves and the row turns paid.
+let payD=null,payBusy=false;
+const monthEnd=m=>{const[y,k]=m.split('-').map(Number);return iso(new Date(y,k,0))};
+// The date that makes a payment count for the month on screen: today, or a day in that month when it's paid ahead or late.
+function payDate(r){
+  const t=ago(0),now=t.slice(0,7),end=monthEnd(month);
+  if(month===now){if(r.card||!r.due||t>back(r.due,EARLY))return t;const d=r.due<end?r.due:end;return d>back(r.due,EARLY)?d:r.due}
+  const d=r.due?(r.due<end?r.due:end):r.sal?month+'-28':month>now?month+'-01':end;return d<month+'-01'?month+'-01':d;
+}
+// Category, note and usual account for a row. A bill with no account of its own takes the one last used for it.
+function payFill(r){
+  const b=r.b||{},accOk=a=>a&&S.accounts.find(x=>x.toLowerCase()===String(a).toLowerCase())||'';
+  const cat=r.card?'Card payment':r.plan||r.sal?r.cat:b.category;
+  const last=r.b&&S.entries.find(e=>e.category===cat&&e.account&&e.account!=='IBKR'&&(r.card?toOf(e).toLowerCase()===b.to.toLowerCase():!b.match||hasWord(e.desc,b.match)));
+  const desc=r.card?'To '+accOk(b.to):r.plan?(cat===REPAY?palOf(r.plan.name):r.plan.name):r.sal?'':KSH(b.match&&!hasWord(b.name,b.match)?b.match+', '+b.name:b.name);
+  return{cat,desc,acc:accOk(r.sal?'SAB current account':b.account)||accOk(last&&last.account),type:r.card?'Transfer':r.plan||r.sal?(r.inflow?'Income':'Expense'):typeOf(cat)};
+}
+function openPay(i){
+  const r=billList[i];if(!r||payBusy)return;if((r.b||{}).account==='IBKR')return payBill(r);
+  if(payD&&payD.key===r.key&&payD.mm===month){payD=null;return drawMonth()}
+  const x=payFill(r),left=Math.max(0,Math.round((r.amount-(r.card?0:r.paid))*100)/100);
+  planOpen=false;planEdit=null;payD={key:r.key,mm:month,id:newId(),amt:left?String(left):'',date:payDate(r),acc:x.acc,first:x.acc,cat:x.cat||(r.inflow?'Other income':'Other'),ask:!x.cat,again:false};
+  drawMonth();const p=$('payform');if(p)p.scrollIntoView({block:'nearest'});
+}
+const payAmt=()=>{const v=String(payD.amt).replace(/[,\s]/g,'');return /^\d*\.?\d{0,2}$/.test(v)&&+v>0?+v:0};
+const payGo=r=>{const n=payAmt();return payBusy?'Saving…':!n?'Enter an amount':!payD.acc?'Choose an account':!payD.date?'Choose a date':payD.again?'Log it anyway':`Log ${money(n)}${r.unit==='INR'?' INR':''} as ${r.inflow?'received':'paid'}`};
+const payNote=r=>{const now=ago(0).slice(0,7),d=payD.date;return month!==now&&d?`Dated ${say(d,{day:'numeric',month:'long'})}, so it counts for ${say(month,{month:'long'})}.`:d>ago(0)?`Dated ${say(d,{day:'numeric',month:'long'})}, so it counts for that due date.`:''};
+function payForm(r){
+  const x=payFill(r),l=sortAcc(x.cat,r.unit==='INR').filter(a=>!(r.card&&a.toLowerCase()===r.b.to.toLowerCase())),k=l.indexOf(payD.first);if(k>0)l.unshift(l.splice(k,1)[0]);
+  const card=a=>{const i=a.search(/ (?!NBD)/),h=i<0?a:a.slice(0,i),w=i<0?'':a.slice(i+1);return `<button type="button" class="card" data-pacc="${esc(a)}" ${on(a,payD.acc)}><b>${esc(h)}${svg(/card/i.test(a)?CARD:/cash/i.test(a)?CASH:BANK)}</b><span>${esc(w?w[0].toUpperCase()+w.slice(1):'In hand')}</span>${balOf(a)?`<small>${esc(nowTxt(balOf(a),0))}</small>`:''}</button>`};
+  const note=payNote(r),go=payGo(r),cats=S.categories.filter(c=>typeOf(c)===x.type&&!FRIENDS.includes(c)&&!/^Watch /.test(c));
+  return `<form class="bed pf" id="payform"><div class="two"><div><label for="pay-amt">Amount, ${r.unit}</label><input class="fld" id="pay-amt" inputmode="decimal" autocomplete="off" value="${esc(payD.amt)}"></div><div><label for="pay-date">Date</label><input class="fld" id="pay-date" type="date" value="${payD.date}"></div></div>
+    ${payD.ask?`<label for="pay-cat">Category</label><select class="fld" id="pay-cat">${cats.map(c=>`<option value="${esc(c)}"${c===payD.cat?' selected':''}>${esc(CN(c))}</option>`).join('')}</select>`:''}
+    <label>${r.inflow?'Received in':'Paid from'}</label><div class="rail" id="payaccs">${l.map(card).join('')}</div>
+    <p class="note" id="paynote"${note?'':' hidden'}>${note}</p><p class="err" id="payerr" role="alert"></p>
+    <button class="go" id="paygo"${/^(Log|Saving)/.test(go)&&!payBusy?'':' disabled'}>${go}</button>
+    <div class="pact"><button type="button" data-pay="close">Cancel</button>${r.plan?`<button type="button" data-ed="${billList.indexOf(r)}">Edit item</button>`:''}${r.sal?'':`<button type="button" data-mark="${billList.indexOf(r)}">Already logged? Tick it</button>`}</div></form>`;
+}
+function paySync(){const r=billList.find(x=>x.key===payD.key);if(!r||!$('paygo'))return;const g=payGo(r),n=payNote(r);$('paygo').textContent=g;$('paygo').disabled=!/^Log/.test(g);$('paynote').hidden=!n;$('paynote').textContent=n;$('payerr').textContent=''}
+async function savePay(){
+  if(!payD||payBusy)return;const r=billList.find(x=>x.key===payD.key),d=payD;if(!r||!/^Log/.test(payGo(r)))return;
+  const x=payFill(r),amt=payAmt(),rs=r.unit==='INR',n=rs?Math.round(amt/(S.rate||1)*100)/100:amt,now=ago(0).slice(0,7),err=t=>{$('payerr').textContent=t};
+  // A date outside the month on screen would leave the row unpaid.
+  if((month!==now||!r.due&&!r.card)&&d.date.slice(0,7)!==month)return err(`Pick a date in ${say(month,{month:'long'})}, or it won’t count for this month.`);
+  if(month===now&&r.due&&!r.card&&d.date<=back(r.due,EARLY))return err(`Pick a date after ${say(back(r.due,EARLY),{day:'numeric',month:'long'})}, or it won’t count for this due date.`);
+  if(!d.again){const others=(S.bills||[]).filter(o=>o!==r.b&&o.match&&o.category===x.cat),gap=e=>Math.abs(new Date(e.date+'T12:00')-new Date(d.date+'T12:00'))/864e5;
+    const dup=S.entries.find(e=>e.category===d.cat&&gap(e)<=10&&(rs?Math.abs((inrOf(e)||0)-amt)<1:Math.abs(e.amount-n)<.01)&&(!r.card||toOf(e).toLowerCase()===r.b.to.toLowerCase())&&(d.cat!==REPAY||palOf(e.desc).toLowerCase()===palOf(x.desc).toLowerCase())&&!others.some(o=>hasWord(e.desc,o.match)));
+    if(dup){d.again=true;$('paygo').textContent=payGo(r);return err(`${money(amt)}${rs?' INR':''} under ${CN(d.cat)} is already logged for ${short(dup.date)}. If that’s this one, just tick it.`)}}
+  const a={id:d.id,date:d.date,category:d.cat,account:d.acc,desc:x.desc,amount:n,currency:rs?'INR':'SAR',inr:rs?amt:0,watch:'',ref:'',usd:0,holding:'',units:0,received:0,trip:''};
+  payBusy=true;drawMonth();let queued=false;
+  try{setState(await call('save',a))}catch(e){
+    if(e.net){queue.push(Object.assign({},a,{type:x.type}));saveQ();offline=true;remix();offline=true;queued=true}
+    else{payBusy=false;if(e.locked)return lock(e.message);drawMonth();return err(e.message)}}
+  payBusy=false;payD=null;draw();
+  const what=`${KSH(r.name)}, ${money(amt)}${rs?' INR':''}`;if(queued)return toast(`Offline. ${what} will send later`);
+  const bal=balOf(d.acc);toast(`Logged ${what}${bal?`. ${KSH(bal.label)} now ${nowTxt(bal)}`:''}`,async()=>{if(await run('remove',{id:a.id})){draw();toast('Entry removed')}});
 }
 // Mark paid ticks a row off for the month on screen and logs nothing. Undo takes the tick off.
 let mbusy=false;
@@ -750,7 +813,7 @@ function draw(){
   tint();
 }
 const tint=()=>{const b=document.querySelector('.band');document.querySelector('meta[name=theme-color]').content={out:'#b3202f',in:'#0b7048',mv:'#1b5fae'}[$('app').hidden?'':$('app').dataset.dir]||'#232936'};
-function go(v){if(v!==view)listN=150;tripOpen=false;view=v;gap=null;open=null;bopen=null;bedit=null;dayOn=0;draw();scrollTo(0,0)}
+function go(v){if(v!==view)listN=150;payD=null;tripOpen=false;view=v;gap=null;open=null;bopen=null;bedit=null;dayOn=0;draw();scrollTo(0,0)}
 const ORDER=['Bank and cash','India accounts','Credit cards','India cards','Other money you owe'];
 const short=d=>say(d,{day:'numeric',month:'short'});
 function checked(b){
@@ -1169,13 +1232,13 @@ $('carry').addEventListener('click',async e=>{if(e.target.closest('[data-latesal
   mbusy=true;b.disabled=true;b.textContent='Moving…';const now=iso(new Date()).slice(0,7);
   try{setState(await call('editPlan',{row:p.row,name:p.name,newName:p.name,month:now,amount:p.amount}))}catch(x){mbusy=false;if(x.locked)return lock(x.message);draw();return toast(x.message)}
   mbusy=false;draw();toast(KSH(p.name)+' moved to '+say(now,{month:'long'}))});
-$('v-month').addEventListener('click',e=>{const kp=e.target.closest('[data-kp]'),cl=e.target.closest('[data-cl]'),cb=e.target.closest('[data-clback]'),ls=e.target.closest('[data-logsal]');
+$('v-month').addEventListener('click',e=>{const kp=e.target.closest('[data-kp]'),cl=e.target.closest('[data-cl]'),cb=e.target.closest('[data-clback]'),pa=e.target.closest('[data-pacc]');
   if(kp){if(kp.dataset.kp==='pal')return void $('pal').scrollIntoView({block:'start'});claimsOpen=!claimsOpen;drawMonth();if(claimsOpen)$('claims').scrollIntoView({block:'start'});return}
-  if(cl)return void claimAct(cl.dataset.cl,cl.dataset.g);if(cb)return void markClaim([cb.dataset.clback],false);if(ls)return payBill(billList[+ls.dataset.logsal]);
-  if(e.target.closest('#planadd')){planOpen=true;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};drawMonth();const i=$('pl-name');if(i)i.focus();return}
-  const ed=e.target.closest('[data-ed]');if(ed){const p=billList[+ed.dataset.ed].plan;planOpen=false;planEdit={row:p.row,name:p.name,month:p.month,app:/^Added in the app/.test(p.note||''),calc:!!p.calc};planDraft={name:p.name,amount:String(Math.abs(p.amount)),dir:p.amount>0?'in':'out',month:p.month};drawMonth();const i=$('pl-amt');if(i)i.focus();return}
+  if(cl)return void claimAct(cl.dataset.cl,cl.dataset.g);if(cb)return void markClaim([cb.dataset.clback],false);if(pa){if(!payD||payBusy)return;payD.acc=pa.dataset.pacc;payD.again=false;for(const x of $('payaccs').children)x.setAttribute('aria-pressed',x===pa);return paySync()}
+  if(e.target.closest('#planadd')){payD=null;planOpen=true;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''};drawMonth();const i=$('pl-name');if(i)i.focus();return}
+  const ed=e.target.closest('[data-ed]');if(ed){payD=null;const p=billList[+ed.dataset.ed].plan;planOpen=false;planEdit={row:p.row,name:p.name,month:p.month,app:/^Added in the app/.test(p.note||''),calc:!!p.calc};planDraft={name:p.name,amount:String(Math.abs(p.amount)),dir:p.amount>0?'in':'out',month:p.month};drawMonth();const i=$('pl-amt');if(i)i.focus();return}
   const pl=e.target.closest('[data-pl]');if(pl){if(pl.dataset.pl==='rm')return removePlan(pl);if(pl.dataset.pl==='cancel'){planOpen=false;planEdit=null;planDraft={name:'',amount:'',dir:'out',month:''}}else planDraft.dir=pl.dataset.pl;drawMonth();return}
-  const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q)return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q);if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p)return payBill(billList[+p.dataset.pay]);if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
+  const gm=e.target.closest('[data-goto]');if(gm){month=gm.dataset.goto;open=null;dayOn=0;drawMonth();scrollTo(0,0);return}const q=e.target.closest('[data-mark],[data-unmark]');if(q){if(payBusy)return;payD=null;return markBill(billList[+(q.dataset.mark||q.dataset.unmark)],!!q.dataset.mark,q)}if(e.target.closest('select'))return;const p=e.target.closest('[data-pay]');if(p){if(p.dataset.pay==='close'){if(payBusy)return;payD=null;return drawMonth()}return openPay(+p.dataset.pay)}if(e.target.closest('#donebtn')){showDone=!showDone;return drawMonth()}const b=e.target.closest('[data-c]'),d=e.target.closest('[data-d]');if(b)open=open===b.dataset.c?null:b.dataset.c;else if(d)dayOn=+d.dataset.d;else return;drawMonth()});
 $('claims').addEventListener('input',e=>{if(tripEd&&e.target.id==='tripnew')tripEd.val=e.target.value});
 $('claims').addEventListener('change',e=>{const id=e.target.dataset.tid;if(tripEd&&id)e.target.checked?tripEd.off.delete(id):tripEd.off.add(id)});
 $('claims').addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();nameTrip()});
@@ -1191,9 +1254,9 @@ $('invs').addEventListener('submit',async e=>{e.preventDefault();if(ivBusy||wuBu
   if(!/^\d+(\.\d{1,4})?$/.test(v)||!(+v>0)){$('iverr').textContent='Enter a price above 0, with up to four decimals.';return}
   ivBusy=true;drawInv();try{setState(await call('setPrice',{name:fm.dataset.n,price:+v}))}catch(x){ivBusy=false;if(x.locked)return lock(x.message);drawInv();$('iverr').textContent=x.message;return}
   ivBusy=false;ivOpen=null;draw();toast((S.done||{}).message||'Price saved')});
-$('v-month').addEventListener('input',e=>{if(e.target.id==='pl-name')planDraft.name=e.target.value;else if(e.target.id==='pl-amt')planDraft.amount=e.target.value;else if(e.target.id==='pl-month')planDraft.month=e.target.value});
+$('v-month').addEventListener('input',e=>{const pk={'pay-amt':'amt','pay-date':'date','pay-cat':'cat'}[e.target.id];if(pk&&payD){payD[pk]=e.target.value;payD.again=false;return paySync()}if(e.target.id==='pl-name')planDraft.name=e.target.value;else if(e.target.id==='pl-amt')planDraft.amount=e.target.value;else if(e.target.id==='pl-month')planDraft.month=e.target.value});
 $('v-month').addEventListener('change',e=>{if(e.target.id==='pl-month')planDraft.month=e.target.value});
-$('v-month').addEventListener('submit',e=>{if(e.target.id!=='planform')return;e.preventDefault();if(!planBusy)savePlan()});
+$('v-month').addEventListener('submit',e=>{if(e.target.id==='payform'){e.preventDefault();return void savePay()}if(e.target.id!=='planform')return;e.preventDefault();if(!planBusy)savePlan()});
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-bd]');if(!s)return;s.disabled=true;
   try{setState(await call('billDay',{row:+s.dataset.bd,day:+s.value||0}));draw();toast((S.done||{}).message||'Due day saved')}catch(x){x.locked?lock(x.message):(toast(x.message),draw())}});
 $('entries').addEventListener('click',async ev=>{
