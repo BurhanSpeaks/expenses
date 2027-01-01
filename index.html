@@ -229,7 +229,19 @@ h2.ln .n{font-size:13px;color:var(--soft);font-weight:600}
 .bed .row2{display:flex;gap:8px;margin-top:14px}.bed .row2 .go{margin:0;flex:1}.bed .row2 button[type=button]{min-height:52px;padding:0 18px;border-radius:var(--r2);background:var(--lift);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
 </style>
 <section id="v-bal" hidden><div id="low"></div><div id="nwwhy"></div><div id="ckbox"></div><div id="planc"></div><div id="cardlim"></div><div id="bals"></div><div id="pins"></div><p class="note" id="bkup" style="margin-top:22px"></p><p class="by">@BurhanSpeaks</p></section>
-<section id="v-inv" hidden><div id="invs"></div></section>
+<style>
+/* Graphs on Invest */
+#invs i.put{background:var(--bar)}#invs i.now{background:var(--mv)}#invs i.gain{background:var(--in)}
+#invs i.loss{background:repeating-linear-gradient(135deg,var(--out) 0 2px,transparent 2px 4.5px);box-shadow:inset 0 0 0 1px var(--out)}
+.ivb{padding:13px 0}.ivb+.ivb{border-top:1px solid var(--line)}.ivb .pl{flex:none;font-size:14px;font-weight:700;white-space:nowrap}
+.ivr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:5px;font-size:13px;color:var(--soft)}.ivr .n{min-width:52px;text-align:end;color:var(--ink);font-size:14px}
+.ivr .tr{display:flex;gap:2px;height:10px}.ivr .tr i{height:100%;border-radius:1px;min-width:2px;flex:none}.ivr .tr i:last-child{border-radius:0 3px 3px 0}
+.ivk{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:13px;color:var(--soft)}.ivk span{display:flex;align-items:center;gap:6px}.ivk i{width:12px;height:10px;border-radius:1px}
+.zh{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);padding-top:10px}.ivs{padding-top:10px}.zg{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.zr{position:relative;height:22px;margin-top:2px}.zr b{position:absolute;inset-block:0;width:1px;background:var(--soft)}.zr i{position:absolute;top:5px;height:12px}.zr i.gain{border-radius:0 3px 3px 0;margin-left:2px}.zr i.loss{border-radius:3px 0 0 3px;margin-right:1px}
+.ivd{display:flex;align-items:center;justify-content:space-between;margin-top:4px;font-weight:600}.ivd span{text-align:center}.ivd small{display:block;font-size:13px;font-weight:400;color:var(--soft)}.ivd button{width:44px;height:44px;font-size:24px;border-radius:var(--r2);color:var(--ink)}.ivd button:disabled{opacity:.3;cursor:default}
+.rd.iv3{grid-template-columns:1fr 1fr 1.5fr}.rd.iv3 small{font-size:12px;font-weight:600}.rd .n.in{color:var(--in)}
+</style><section id="v-inv" hidden><div id="invs"></div></section>
 <section id="v-list" hidden>
   <input class="fld" id="q" type="search" placeholder="Search notes, categories, accounts" aria-label="Search entries" style="margin-top:18px">
   <div id="entries"></div>
@@ -1210,6 +1222,72 @@ function invBal(){
    +`<button class="row" data-inv><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">Investments</span><span class="n">${money(v)}</span></span><small>${I.list.length} ${I.list.length===1?'fund':'funds'} · cost ${money(c,0)} · <span class="${g>=0?'in':'out'}">${g>=0?'+':'−'}${money(Math.abs(g),0)}</span></small></span></button>`
    +(wt.length?`<button class="row" data-inv><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">Waiting for units</span><span class="n">${money(wv)}</span></span><small>${wt.length} fund ${wt.length===1?'buy':'buys'}, counted at what you paid</small></span></button>`:'')+'</div>';
 }
+// Graphs on Invest. Money put in against what it is worth now: over time, fund by fund, and as a share of what was put in.
+// Loss never leans on red alone: it is hatched, sits left of (or under) the line, and says Loss with a down arrow.
+const pl=d=>{const r=Math.abs(d)<.5?0:d;return r>0?{c:'in',t:'▲ Profit '+money(r,0),w:'Profit'}:r<0?{c:'out',t:'▼ Loss '+money(-r,0),w:'Loss'}:{c:'',t:'No change',w:'Profit or loss'}};
+const pct=(d,c)=>{const p=c?d/c*100:0,t=Math.abs(p).toFixed(1);return t==='0.0'?'0%':(p>0?'+':'−')+t+'%'};
+// A fund whose price hasn't loaded would look like a total loss, so it stays out of the graphs until it has one.
+const priced=()=>S.invest.list.filter(h=>h.cost>0&&h.value>0).sort((a,b)=>b.cost-a.cost);
+function ivBars(){
+  const l=priced(),no=S.invest.list.filter(h=>h.cost>0&&!(h.value>0));if(!l.length)return '';
+  const C=l.reduce((t,h)=>t+h.cost,0),V=l.reduce((t,h)=>t+h.value,0),all=[...(l.length>1?[{name:'All funds',cost:C,value:V,all:true}]:[]),...l],top=Math.max(...all.map(h=>Math.max(h.cost,h.value)));
+  const w=v=>(v/top*100).toFixed(2)+'%';
+  const row=h=>{const d=h.value-h.cost,p=pl(d);return `<div class="ivb"><div class="ln"><span style="font-weight:${h.all?700:600}">${esc(h.name)}</span><span class="pl ${p.c}">${p.t}</span></div>
+   <div class="ivr"><span>Put in</span><span class="tr"><i class="put" style="width:${w(h.cost)}"></i></span><span class="n">${money(h.cost,0)}</span></div>
+   <div class="ivr"><span>Now</span><span class="tr"><i class="now" style="width:${p.c?`calc(${w(Math.min(h.cost,h.value))} - 2px)`:w(h.cost)}"></i>${p.c?`<i class="${p.c==='in'?'gain':'loss'}" style="width:${w(Math.abs(d))}"></i>`:''}</span><span class="n">${money(h.value,0)}</span></div></div>`};
+  const lo=Math.min(0,...all.map(h=>(h.value-h.cost)/h.cost)),hi=Math.max(0,...all.map(h=>(h.value-h.cost)/h.cost)),sp=hi-lo||1;
+  // Room on both sides of the line, so a side with nothing on it still shows as a side.
+  const a=Math.min(lo,-sp*.12),b=Math.max(hi,sp*.12),z=-a/(b-a)*100;
+  const share=h=>{const d=h.value-h.cost,r=d/h.cost,p=pl(d),k=Math.abs(r)/(b-a)*100;return `<div class="ivs"><div class="ln"><span style="font-weight:${h.all?700:600}">${esc(h.name)}</span><span class="n">${pct(d,h.cost)}</span></div><div class="zr"><b style="left:${z.toFixed(2)}%"></b>${p.c?`<i class="${p.c==='in'?'gain':'loss'}" style="width:max(3px,calc(${k.toFixed(2)}% - 2px));${p.c==='in'?`left:${z.toFixed(2)}%`:`right:${(100-z).toFixed(2)}%`}"></i>`:''}</div></div>`};
+  const wt=waiting().length;
+  return `<h2>Put in and worth now, SAR</h2><div class="grp">${all.map(row).join('')}</div>
+  <p class="ivk"><span><i class="put"></i>Put in</span><span><i class="now"></i>Worth now</span><span><i class="gain"></i>Profit</span><span><i class="loss"></i>Loss</span></p>
+  <h2>Profit or loss, % of what you put in</h2><div class="grp zg"><div class="zh"><span>◀ Loss</span><span>Profit ▶</span></div>${all.map(share).join('')}</div>
+  <p class="hint">The line is what you paid. A small fund and a big one can be compared here.</p>
+  <p class="hint">These graphs leave out IBKR cash${wt?' and buys waiting for units':''}, which can’t gain or lose yet.${no.length?` ${no.map(h=>esc(h.name)).join(', ')} ${no.length===1?'has':'have'} no price right now, so ${no.length===1?'it is':'they are'} left out too.`:''}</p>`;
+}
+// Saved days from the sheet. est marks a day worked out later from closing prices; the line is dotted and its bars pale there.
+let ivDay='';
+function ivLine(){
+  const H=(S.invest.hist||[]).filter(p=>p.cost>0&&p.value>0);if(!S.invest.hist)return '';
+  if(H.length<2)return '<h2>Over time</h2><p class="note">The app now saves these figures each day. The graph starts once two days are saved.</p>';
+  const day=s=>Date.UTC(...s.split('-').map((p,i)=>i===1?p-1:+p))/864e5,n=H.length,t0=day(H[0].date),span=day(H[n-1].date)-t0||1;
+  const W=340,HT=226,L=6,R=46,T=10,B=128,T2=146,B2=200,f=v=>v.toFixed(1),x=p=>L+6+(day(p.date)-t0)/span*(W-L-R-12);
+  const all=H.flatMap(p=>[p.cost,p.value]),mn=Math.min(...all),mx=Math.max(...all),lo=mn<mx*.5?0:mn-(mx-mn||1)*.25,hi=mx+(mx-lo)*.08,y=v=>T+(hi-v)/(hi-lo)*(B-T);
+  const raw=(hi-lo)/3,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(k=>k*mag).find(s=>s>=raw),grid=[];for(let g=Math.ceil(lo/step)*step;g<=hi;g+=step)grid.push(Math.round(g));
+  const ds=H.map(p=>p.value-p.cost),dl=Math.min(0,...ds),dh=Math.max(0,...ds),sp=Math.max(dh-dl,1),y2=v=>T2+(dh-v)/sp*(B2-T2);
+  let gap=99;for(let i=1;i<n;i++)gap=Math.min(gap,x(H[i])-x(H[i-1]));const bw=Math.max(1,Math.min(10,gap-2));
+  const k=Math.max(0,H.findIndex(p=>p.date===ivDay)),s=ivDay&&H[k].date===ivDay?H[k]:H[n-1],si=H.indexOf(s),d=s.value-s.cost,q=pl(d);
+  const pts=(l,c)=>l.map(p=>f(x(p))+','+f(y(p[c]))).join(' '),ke=H.findIndex(p=>!p.est),m=ke<0?n-1:ke;
+  const ln=(c,col)=>(m>0?`<polyline points="${pts(H.slice(0,m+1),c)}" fill="none" style="stroke:${col}" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round" stroke-linejoin="round"/>`:'')+(m<n-1?`<polyline points="${pts(H.slice(m),c)}" fill="none" style="stroke:${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`:'');
+  const kk=g=>g&&step>=1000?(g/1000)+'k':money(g,0),yr=span>330,lb=p=>yr?mshort(p.date.slice(0,7)):short(p.date),est=H.some(p=>p.est);
+  const ax=[...new Set([dh>0&&y2(0)-y2(dh)>12?dh:null,0,dl<0&&y2(dl)-y2(0)>12?dl:null].filter(v=>v!==null))];
+  return `<h2>Over time</h2>
+  <p class="ivk" style="margin-top:0"><span><i class="put"></i>Put in</span><span><i class="now"></i>Worth</span><span><i class="gain"></i>Profit</span><span><i class="loss"></i>Loss</span></p>
+  <svg id="ivsvg" viewBox="0 0 ${W} ${HT}" style="width:100%;height:auto;display:block;font-size:11px;cursor:pointer" role="img" aria-label="Money put in and its worth from ${short(H[0].date)} to ${short(H[n-1].date)}. On ${short(s.date)}: put in ${money(s.cost,0)}, worth ${money(s.value,0)}, ${q.t.slice(0,1)==='N'?'no change':q.t.slice(2).toLowerCase()} SAR">
+   <defs><pattern id="ivh" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="4" style="fill:var(--out)"/></pattern></defs>
+   ${grid.map(g=>`<line x1="${L}" x2="${W-R}" y1="${f(y(g))}" y2="${f(y(g))}" style="stroke:var(--line)"/><text x="${W-R+6}" y="${f(y(g)+4)}" style="fill:var(--soft)">${kk(g)}</text>`).join('')}
+   <line x1="${f(x(s))}" x2="${f(x(s))}" y1="${T}" y2="${B2}" style="stroke:var(--soft);stroke-opacity:.6"/>
+   ${ln('cost','var(--bar)')}${ln('value','var(--mv)')}
+   <circle cx="${f(x(s))}" cy="${f(y(s.cost))}" r="4" style="fill:var(--bar);stroke:var(--bg)" stroke-width="2"/><circle cx="${f(x(s))}" cy="${f(y(s.value))}" r="4" style="fill:var(--mv);stroke:var(--bg)" stroke-width="2"/>
+   ${H.map((p,i)=>Math.abs(ds[i])<.5?'':`<rect class="${ds[i]>0?'g':'l'}" x="${f(x(p)-bw/2)}" y="${f(Math.min(y2(0),y2(ds[i])))}" width="${f(bw)}" height="${f(Math.max(1,Math.abs(y2(ds[i])-y2(0))))}" style="fill:${ds[i]>0?'var(--in)':bw>=4?'url(#ivh)':'var(--out)'}${p.est?';fill-opacity:.55':''}"/>`).join('')}
+   <line x1="${L}" x2="${W-R}" y1="${f(y2(0))}" y2="${f(y2(0))}" style="stroke:var(--soft)"/>
+   ${ax.map(v=>`<text x="${W-R+6}" y="${f(y2(v)+4)}" style="fill:var(--soft)">${v>0?'+':v<0?'−':''}${money(Math.abs(v),0)}</text>`).join('')}
+   <text x="${L+6}" y="${HT-6}" style="fill:var(--soft)">${lb(H[0])}</text><text x="${W-R-6}" y="${HT-6}" text-anchor="end" style="fill:var(--soft)">${lb(H[n-1])}</text>
+  </svg>
+  <div class="ivd"><button data-ivs="-1" aria-label="Day before"${si?'':' disabled'}>‹</button><span>${say(s.date,{day:'numeric',month:'long',year:'numeric'})}${s.est?'<small>Worked out</small>':''}</span><button data-ivs="1" aria-label="Day after"${si<n-1?'':' disabled'}>›</button></div>
+  <div class="rd iv3"><div>Put in<span class="n">${money(s.cost,0)}</span></div><div>Worth<span class="n">${money(s.value,0)}</span></div><div>${q.c?(q.c==='in'?'▲ ':'▼ ')+q.w:q.w}<span class="n ${q.c}">${q.c==='in'?'+':q.c?'−':''}${q.c?money(Math.abs(d),0):'0'} <small>${pct(d,s.cost)}</small></span></div></div>
+  <p class="hint">Tap the graph to see another day.${est?` ${ke>0?`Before ${short(H[ke].date)} the line is dotted: those days were`:'The line is dotted: these days were'} worked out later from closing prices, not saved at the time.`:''}</p>`;
+}
+function ivPick(e){
+  const H=(S.invest.hist||[]).filter(p=>p.cost>0&&p.value>0),b=e.target.closest('[data-ivs]'),g=e.target.closest('#ivsvg');if(!b&&!g||H.length<2)return false;
+  const at=H.findIndex(p=>p.date===ivDay),now=at<0?H.length-1:at;let to;
+  if(b)to=Math.max(0,Math.min(H.length-1,now+ +b.dataset.ivs));
+  else{const r=g.getBoundingClientRect(),day=s=>new Date(s+'T12:00').getTime(),u=((e.clientX-r.left)/r.width*340-12)/276,a=day(H[0].date),z=day(H[H.length-1].date),t=a+u*(z-a);to=H.reduce((m,p,i)=>Math.abs(day(p.date)-t)<Math.abs(day(H[m].date)-t)?i:m,0)}
+  ivDay=H[to].date;$('ivline').innerHTML=ivLine();
+  if(b){const q=$('ivline').querySelector(`[data-ivs="${b.dataset.ivs}"]`);(q.disabled?$('ivline').querySelector('[data-ivs]:not(:disabled)'):q).focus()}
+  return true;
+}
 // The Invest screen: each fund's value, cost and gain, and its price. Prices that the sheet looks up update by themselves; the others can be typed here.
 let ivOpen=null,ivBusy=false;
 function drawInv(){
@@ -1220,7 +1298,7 @@ function drawInv(){
     return `<button class="row" data-iv="${esc(h.name)}" aria-expanded="${o}"><span class="ic">${svg(ICON.Investment)}</span><span><span class="ln"><span style="font-weight:600">${esc(h.name)}</span><span class="n">${money(h.value)}</span></span><small>${esc(h.platform)} · ${money(h.units,h.units%1?4:0)} units · cost ${money(h.cost,0)} · ${sg(gn)}${h.cost?` (${(gn/h.cost*100).toFixed(1)}%)`:''}</small><small>${pr}</small></span></button>`
      +(o?`<form class="bed" id="ivform" data-n="${esc(h.name)}"><label for="iv-price">Current price per unit</label><div class="bu"><input class="fld" id="iv-price" inputmode="decimal" autocomplete="off" value="${h.price}"><span>SAR</span></div><p class="err" id="iverr" role="alert"></p><div class="row2"><button class="go"${ivBusy?' disabled':''}>${ivBusy?'Saving…':'Save price'}</button><button type="button" data-ivx>Cancel</button></div></form>`:'');}).join('');
   const ready=(I.ready||[]).map(p=>`<p class="note">${esc(p.name)}: ${money(p.price)} SAR a unit${p.updated?' on '+short(p.updated):''}. Its price will update by itself once you buy it; pick this name when you log the purchase.</p>`).join('');
-  $('invs').innerHTML=`<div class="kp" style="margin-top:18px"><div><span class="n">${money(c,0)}</span>SAR invested</div><div><span class="n">${sg(g)}</span>${c?pc.toFixed(1)+'% ':''}gain or loss</div></div>`+waitBox()
+  $('invs').innerHTML=`<div class="kp" style="margin-top:18px"><div><span class="n">${money(c,0)}</span>SAR invested</div><div><span class="n">${sg(g)}</span>${c?pc.toFixed(1)+'% ':''}gain or loss</div></div>`+ivBars()+`<div id="ivline">${ivLine()}</div>`+waitBox()
    +`<h2>Funds</h2><div class="grp">${rows||'<p class="note">No funds yet.</p>'}</div>${ready}`
    +`<h2>IBKR cash</h2><div class="grp"><div class="row"><span class="ic">${svg(ICON['IBKR transfer'])}</span><span><span class="ln"><span style="font-weight:600">Waiting to be invested</span><span class="n">${money(I.ibkrUsd)} USD</span></span><small>${money(I.ibkrSar)} SAR${I.ibkrRate?` · you paid ${I.ibkrRate.toFixed(4)} SAR a dollar on average`:''}</small></span></div></div>`;
 }
@@ -1354,7 +1432,7 @@ $('claims').addEventListener('input',e=>{if(tripEd&&e.target.id==='tripnew')trip
 $('claims').addEventListener('change',e=>{const id=e.target.dataset.tid;if(tripEd&&id)e.target.checked?tripEd.off.delete(id):tripEd.off.add(id)});
 $('claims').addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();nameTrip()});
 $('q').addEventListener('input',()=>{listN=150;drawList()});
-$('invs').addEventListener('click',e=>{if(ivBusy||wuBusy)return;if(e.target.closest('[data-wux]')){wuOpen='';return drawInv()}const wu=e.target.closest('[data-wu]');if(wu){wuOpen=wuOpen===wu.dataset.wu?'':wu.dataset.wu;ivOpen=null;drawInv();const i=$('wu-u');if(i)i.focus();return}if(e.target.closest('[data-ivx]')){ivOpen=null;return drawInv()}const r=e.target.closest('[data-iv]');if(!r)return;const h=S.invest.list.find(x=>x.name===r.dataset.iv);
+$('invs').addEventListener('click',e=>{if(ivPick(e))return;if(ivBusy||wuBusy)return;if(e.target.closest('[data-wux]')){wuOpen='';return drawInv()}const wu=e.target.closest('[data-wu]');if(wu){wuOpen=wuOpen===wu.dataset.wu?'':wu.dataset.wu;ivOpen=null;drawInv();const i=$('wu-u');if(i)i.focus();return}if(e.target.closest('[data-ivx]')){ivOpen=null;return drawInv()}const r=e.target.closest('[data-iv]');if(!r)return;const h=S.invest.list.find(x=>x.name===r.dataset.iv);
   if(h&&h.auto){toast(`${h.name} gets its price by itself`);return}ivOpen=ivOpen===r.dataset.iv?null:r.dataset.iv;drawInv();const i=$('iv-price');if(i){i.focus();i.select()}});
 $('invs').addEventListener('submit',async e=>{e.preventDefault();if(ivBusy||wuBusy)return;const fm=e.target;
   if(fm.id==='wuform'){const holding=$('wu-n').value.trim(),un=$('wu-u').value.replace(/[,\s]/g,''),er=!holding?'Enter the fund.':!/^\d+(\.\d{1,8})?$/.test(un)||!(+un>0)?'Enter the units from your statement.':'';if(er){$('wuerr').textContent=er;return}
